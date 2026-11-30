@@ -45,6 +45,6 @@ jobs:
 
       # Upload du .jar sur la release GitHub
       - name: Upload JAR to release
-        uses: softprops/action-gh-release@v3.0.4
+        uses: softprops/action-gh-release@v3.0.5
         with:
           files: fluxcord-core/target/${{ steps.find_jar.outputs.jar_name }}
