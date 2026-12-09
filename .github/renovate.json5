@@ -14,6 +14,7 @@
   ],
   baseBranchPatterns: ['develop'],
   timezone: 'Europe/Paris',
+  schedule: ['at any time'],
   labels: ['dependencies'],
 
   // One issue lists everything pending, rate-limited or awaiting approval.
@@ -55,9 +56,8 @@
       ],
     },
     {
-      description: 'AWS SDK ships almost daily: one PR a week, not one per release.',
+      description: 'Keep AWS SDK modules together.',
       matchPackageNames: ['software.amazon.awssdk:**'],
-      schedule: ['* 0-6 * * 1'],
       groupName: 'AWS SDK',
     },
     {
