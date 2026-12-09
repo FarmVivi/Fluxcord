@@ -167,10 +167,10 @@ Only document what was verified during the run. Say in the report whether the sk
 
 ## Pending upgrades
 
-- **youtube-source**: pinned to `2be8e542...-SNAPSHOT` (master, 2026-09-17) for an unreleased fix; Renovate
-  cannot rank a release above that string, so it is disabled there. Unblocked when a release > 1.18.2
-  exists: `gh release list -R lavalink-devs/youtube-source --limit 3`, then switch the two artifacts back to
-  the release and remove the `dev.lavalink.youtube` rule. Checked 2026-11-07: still 1.18.2, pin = tip of master.
+- **youtube-source**: the two Maven artifacts use `2be8e542...-SNAPSHOT` for an unreleased fix.
+  Renovate tracks stable GitHub releases through `.github/youtube-source-release.txt`. A PR changing that
+  marker is a reminder to check whether the release includes the fix, test playback, and migrate both
+  artifacts together before removing the temporary Maven exclusion.
 - **Next Java LTS**: Renovate is held on 25 on purpose (26/27 are non-LTS and short-lived). Move pom,
   workflows and images together, and widen the three `25` rules in `renovate.json5`.
 - **Maven 3.10.1 (or a Resolver > 2.0.24)**: 3.10.0 logs ~180 `cached not-found ... expiring` WARN lines in the

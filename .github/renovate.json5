@@ -5,6 +5,10 @@
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
     'config:recommended',
+    'abandonments:recommended',
+    ':configMigration',
+    'helpers:pinGitHubActionDigests',
+    'docker:pinDigests',
     // chore(deps): ... like the history
     ':semanticCommitTypeAll(chore)',
   ],
@@ -13,13 +17,15 @@
   labels: ['dependencies'],
 
   // One issue lists everything pending, rate-limited or awaiting approval.
-  dependencyDashboard: true,
-  dependencyDashboardTitle: 'Dependency dashboard (Renovate)',
+  dependencyDashboard: {
+    enabled: true,
+    title: 'Dependency dashboard (Renovate)',
+  },
 
   // No automerge: every bump is read against its changelog first (update-deps skill).
   automerge: false,
-  prConcurrentLimit: 10,
-  prHourlyLimit: 4,
+  prConcurrentLimit: 0,
+  prHourlyLimit: 0,
 
   // Security fixes bypass the schedule and the limits below.
   osvVulnerabilityAlerts: true,
@@ -27,7 +33,27 @@
     labels: ['dependencies', 'security'],
   },
 
+  customManagers: [
+    {
+      customType: 'regex',
+      description: 'Watch stable youtube-source releases while Maven uses a commit snapshot.',
+      managerFilePatterns: ['.github/youtube-source-release.txt'],
+      matchStrings: ['youtube-source-release=(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)'],
+      depNameTemplate: 'lavalink-devs/youtube-source',
+      datasourceTemplate: 'github-releases',
+      versioningTemplate: 'semver',
+    },
+  ],
   packageRules: [
+    {
+      matchManagers: ['custom.regex'],
+      matchDepNames: ['lavalink-devs/youtube-source'],
+      groupName: null,
+      addLabels: ['revue-manuelle'],
+      prBodyNotes: [
+        'This tracks releases only. Verify the fix used by the current snapshot before migrating both Maven artifacts together.',
+      ],
+    },
     {
       description: 'AWS SDK ships almost daily: one PR a week, not one per release.',
       matchPackageNames: ['software.amazon.awssdk:**'],
@@ -45,7 +71,7 @@
       groupName: 'JDAVE',
     },
     {
-      description: 'youtube-source is pinned to a per-commit snapshot of master (see the comment in plugins/music-plugin/pom.xml). Maven ordering ranks "2be8e542...-SNAPSHOT" above every release, so Renovate cannot see a release as newer. The pin is tracked by hand in the update-deps skill ("Pending upgrades").',
+      description: 'youtube-source is pinned to a per-commit snapshot of master (see the comment in plugins/music-plugin/pom.xml). Maven ordering ranks "2be8e542...-SNAPSHOT" above every release, so Renovate cannot see a release as newer. Stable release notifications use .github/youtube-source-release.txt.',
       matchPackageNames: ['dev.lavalink.youtube:**'],
       enabled: false,
     },
@@ -73,4 +99,5 @@
       allowedVersions: '/^3\\./',
     },
   ],
+  branchConcurrentLimit: 0
 }

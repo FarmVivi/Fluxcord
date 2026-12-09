@@ -1,0 +1,2 @@
+# Dernière release stable vue. La version utilisée reste dans le POM.
+youtube-source-release=1.18.2
