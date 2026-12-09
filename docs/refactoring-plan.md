@@ -1481,3 +1481,13 @@ text would both miss cases and block others wrongly.
 Seen once, 2026-11-07, on the third session of one run; Gemini closed the connection. An earlier run opened
 seven sessions without it, so the timer leak fixed the same evening is probably not the cause. Every frame
 except the audio is now logged, so the next occurrence will say which one provoked it. Not reproduced since.
+
+## 2026-12-09 — Renovate dependency updates
+
+- [#897](https://github.com/FarmVivi/Fluxcord/pull/897) updates the AWS SDK for S3 from 2.60.0 to 2.60.2.
+  The 2.60.1 and 2.60.2 release notes describe endpoint metadata and internal SDK changes.
+  The synchronous S3 client and presigner require no source changes.
+- [#896](https://github.com/FarmVivi/Fluxcord/pull/896) pins GitHub Actions to commit SHAs and Docker
+  image and frontend references to digests. The pins retain the versions already in use.
+- `mvn -B -ntp clean package` passed across all eight modules with JDK 27 targeting Java 25.
+  The shaded Core JAR contains S3 2.60.2. Dockerfiles and workflows were checked statically.

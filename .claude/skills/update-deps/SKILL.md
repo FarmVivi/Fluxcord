@@ -182,6 +182,8 @@ Only document what was verified during the run. Say in the report whether the sk
 
 ## Learnings
 
+- 2026-12-09: When the shell cannot reach GitHub, the GitHub connector can read the dashboard and fetch
+  each PR's unified diff. Check the diff against the local branch with `git apply --check` before applying it.
 - 2026-11-07: Of seven open Dependabot PRs, four were already on `develop` and one proposed 2.57.8 while
   2.57.11 existed: always check §0 before trusting a bot PR.
 - 2026-11-07: Dependabot's Maven job had failed daily since late October because its proxy refused
