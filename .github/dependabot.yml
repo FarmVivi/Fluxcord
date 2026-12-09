@@ -1,0 +1,20 @@
+# Renovate gère les mises à jour ordinaires.
+# Le quota à zéro laisse Dependabot proposer les correctifs de sécurité.
+version: 2
+
+updates:
+  # Correctifs de sécurité des dépendances Maven.
+  - package-ecosystem: "maven"
+    directories:
+      - /
+      - "/examples/plugins/plugin-example-commands"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+
+  # Correctifs de sécurité des actions GitHub.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
