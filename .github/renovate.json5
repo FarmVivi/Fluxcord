@@ -47,6 +47,14 @@
   ],
   packageRules: [
     {
+      // Maven Central rate-limits shared egress IPs with HTTP 429, which makes
+      // maven-metadata.xml lookups fail (see https://central.sonatype.org/faq/429-error/).
+      // Query the official Google Cloud Storage mirror of Central instead; it syncs
+      // releases with ~1 day lag and the next Renovate run picks up new versions.
+      matchDatasources: ['maven'],
+      registryUrls: ['https://maven-central.storage-download.googleapis.com/maven2/'],
+    },
+    {
       matchManagers: ['custom.regex'],
       matchDepNames: ['lavalink-devs/youtube-source'],
       groupName: null,

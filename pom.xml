@@ -58,11 +58,34 @@
         <h2.version>2.5.252</h2.version>
     </properties>
 
+    <!-- Repositories are queried in order and a 404 falls through to the next one.
+         Since 2026 Maven Central rate-limits shared egress IPs (HTTP 429) and a 429
+         aborts resolution instead of falling through (see
+         https://central.sonatype.org/faq/429-error/), the official Google Cloud
+         Storage mirror of Central is queried first. repo.maven.apache.org stays
+         last as fallback for artifacts the mirror has not synced yet (~1 day lag). -->
     <repositories>
         <repository>
-            <id>maven_central</id>
-            <name>Maven Central</name>
+            <id>google-maven-central</id>
+            <name>Google Cloud Storage mirror of Maven Central</name>
+            <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>central</id>
+            <name>Maven Central (official, fallback)</name>
             <url>https://repo.maven.apache.org/maven2/</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
         </repository>
 
         <repository>
@@ -72,6 +95,33 @@
         </repository>
 
     </repositories>
+
+    <!-- Same ordering for plugins: plugin resolution (surefire, jacoco, ...) also hits
+         Central and was the source of the HTTP 429 CI failures. -->
+    <pluginRepositories>
+        <pluginRepository>
+            <id>google-maven-central</id>
+            <name>Google Cloud Storage mirror of Maven Central</name>
+            <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </pluginRepository>
+        <pluginRepository>
+            <id>central</id>
+            <name>Maven Central (official, fallback)</name>
+            <url>https://repo.maven.apache.org/maven2/</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </pluginRepository>
+    </pluginRepositories>
 
     <dependencyManagement>
         <dependencies>
