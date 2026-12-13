@@ -49,10 +49,20 @@
     {
       // Maven Central rate-limits shared egress IPs with HTTP 429, which makes
       // maven-metadata.xml lookups fail (see https://central.sonatype.org/faq/429-error/).
-      // Query the official Google Cloud Storage mirror of Central instead; it syncs
-      // releases with ~1 day lag and the next Renovate run picks up new versions.
+      // Query the official Google Cloud Storage mirror of Central instead of Central
+      // itself (it syncs releases with ~1 day lag; the next run picks up new versions),
+      // plus every project-specific repository declared in the poms, because
+      // overriding registryUrls replaces them and artifacts like
+      // com.github.topi314.lavasrc:* only exist on maven.topi.wtf.
       matchDatasources: ['maven'],
-      registryUrls: ['https://maven-central.storage-download.googleapis.com/maven2/'],
+      registryUrls: [
+        'https://maven-central.storage-download.googleapis.com/maven2/',
+        'https://maven.topi.wtf/releases',
+        'https://maven.lavalink.dev/releases',
+        'https://maven.lavalink.dev/snapshots',
+        'https://jitpack.io',
+        'https://m2.dv8tion.net/releases',
+      ],
     },
     {
       matchManagers: ['custom.regex'],
