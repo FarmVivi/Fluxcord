@@ -52,7 +52,7 @@
         <!-- Jackson comes in transitively (JDA, LavaSrc/LavaPlayer); pin it to a patched
              release via jackson-bom: 2.22.2 is vulnerable (GHSA-7hhh-6rmp-j9qf,
              GHSA-p6pp-m3f8-5c89, GHSA-cxp5-3px4-pw24, GHSA-wv8q-qhhj-9h54). -->
-        <jackson.version>2.23.0</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
         <hikari.version>7.1.0</hikari.version>
         <mariadb.version>4.0.0</mariadb.version>
         <postgresql.version>42.7.15</postgresql.version>
