@@ -46,7 +46,7 @@
              The Docker images therefore run on a glibc base (eclipse-temurin ...-jre-noble),
              NOT Alpine/musl. If you run outside Docker, use a distro with glibc >= 2.38
              (Ubuntu 24.04+, Debian 13+); older glibc fails with "Cannot open library ... dave*.so". -->
-        <jdave.version>0.1.8</jdave.version>
+        <jdave.version>0.1.9</jdave.version>
         <snakeyaml.version>2.7</snakeyaml.version>
         <gson.version>2.15.0</gson.version>
         <!-- Jackson comes in transitively (JDA, LavaSrc/LavaPlayer); pin it to a patched
