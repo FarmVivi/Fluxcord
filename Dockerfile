@@ -1,6 +1,6 @@
 ################ Build ################
 # Build stage for the full multi-module project
-FROM maven:3.10.2-eclipse-temurin-25-alpine@sha256:171f8311fa21d9b43b3c433af0cfead2dbf55d5ae4b2714e460c77c1e7ff3137 AS build
+FROM maven:3.10.3-eclipse-temurin-25-alpine@sha256:2269dc30d42b130864c97d03a09db6afb2126440eda1338b51b064cf2a717909 AS build
 
 WORKDIR /workspace
 
