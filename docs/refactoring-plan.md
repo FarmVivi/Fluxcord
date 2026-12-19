@@ -1540,6 +1540,8 @@ which Opus then rejects:
 
 - **Workaround:** `RtpPaddingDaveSession` removes the padding before JDAVE sees the frame. `JdaRtpPaddingBugTest` fails on
   the first JDA version that fixes the bug and says what to delete.
+- **Validated with the real bot** (both plugins, `/converse start`, about one minute): 1255 packets decrypted, 0 rejected,
+  0 Opus error, spoken answer sent, clean shutdown.
 - **Decision: stay on JDAVE 0.1.8.** Changing library does not fix the loss. libdave-jvm is the fallback if we ever need
   Alpine, glibc older than 2.38 (it needs 2.17) or Windows ARM64. Its JDA adapter never leaves passthrough mode: it
   reports no failure, and it would also accept unencrypted audio.
