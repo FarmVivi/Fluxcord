@@ -2,7 +2,6 @@
 name: update-deps
 description: Upgrade one or more Fluxcord dependencies (Maven library or plugin, JDK, Docker base image, GitHub Action) from an announced version, a pasted Renovate PR or dashboard entry, or a plain "do the bumps". Reads the release notes of every intermediate version, checks breaking changes and changed defaults against what the code really uses, bumps, adopts the new APIs, builds, tests and reports. Also owns the Renovate configuration (.github/renovate.json5). Improves itself on every run.
 argument-hint: "[dependency, Renovate PR number, or empty for all]"
-paths: pom.xml, **/pom.xml, Dockerfile*, .github/renovate.json5
 ---
 
 # Upgrade a dependency (Fluxcord)

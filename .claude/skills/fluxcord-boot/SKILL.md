@@ -3,6 +3,7 @@ name: fluxcord-boot
 description: Expert on Fluxcord's core boot, configuration, Discord connection and permissions - Fluxcord.main static bootstrapper and shutdown hook, CoreConfiguration/YamlConfiguration (config.yml, config_version migration), JDADiscordAPI (JDABuilder intents/cache, presences, DAVE), SimplePermissionManager (PermissionDefault TRUE/FALSE/OP/NOT_OP, storage-backed overrides), HealthServer, Docker/entrypoint. Use when changing startup order, service wiring, config keys, intents, presence, permissions/operators, health endpoints or containers.
 paths:
   - fluxcord-core/src/main/java/fr/farmvivi/fluxcord/core/Fluxcord.java
+  - fluxcord-core/src/main/java/fr/farmvivi/fluxcord/core/FluxcordRuntime.java
   - fluxcord-core/src/main/java/fr/farmvivi/fluxcord/core/config/**
   - fluxcord-core/src/main/java/fr/farmvivi/fluxcord/core/discord/**
   - fluxcord-core/src/main/java/fr/farmvivi/fluxcord/core/permissions/**
