@@ -74,6 +74,10 @@ Before ending a task where this skill was used: fix anything above that turned o
 - 2026-12-19: On the Linux workstation the remote is `origin`, Maven and JDK 25 are not installed (build in the `maven` image with
   `podman run --cpus 4`), and the plugin jar is `music-plugin-<version>.jar`, without the `-shaded` suffix. A containerised bot
   needs `--network host` to reach AI services that listen on localhost only.
+- 2026-12-20: **Testing against a patched dependency without rebuilding it**: compile the one patched class and copy it into
+  `<module>/target/test-classes`, which comes before the jars on the test classpath; run `test`, then delete it. A test expected to
+  fail must fail with *its own* message: the first attempt here "failed" only because Maven was offline.
+- 2026-12-20: Full `clean package` in a worktree with `podman run --cpus 2`: 1 min 52 s, 1459 tests.
 
 ## Known issues / open questions
 - Confirm `mvn -q -pl fluxcord-core -am test` picks up api changes without a prior `install` (it should, same reactor).

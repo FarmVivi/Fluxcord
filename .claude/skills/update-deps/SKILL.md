@@ -158,8 +158,8 @@ Only document what was verified during the run. Say in the report whether the sk
 | Dependency | Why |
 | --- | --- |
 | JDK (pom `java.version`, workflows, temurin/maven images) | LTS only; JDAVE natives (FFM, glibc >= 2.38) must be proven to load on the new JDK; `<source>/<target>` instead of `<release>` in the root pom means a newer build JDK can link newer APIs unnoticed - fix that in the same change |
-| JDA | behaviour changes hide in minor versions (6.7.0 channel obfuscation, mandatory 2026-11-16); couple with JDAVE |
-| JDAVE | native binaries; smoke-test voice. Compare the bundled libdave version and its C signatures with the Java binding (see Learnings 2026-12-19) |
+| JDA | behaviour changes hide in minor versions (6.7.0 channel obfuscation, mandatory 2026-11-16); couple with JDAVE; measure voice with `tools/voice-bench`. If `JdaRtpPaddingBugTest` fails, that is good news: follow its message |
+| JDAVE | native binaries; measure voice with `tools/voice-bench`. Compare the bundled libdave version and its C signatures with the Java binding (see Learnings 2026-12-19) |
 | mariadb-java-client 4.x | TLS on by default (`sslMode` documented in `config.yml`, `docs/configuration.md`) |
 | lavaplayer / youtube-source / LavaSrc | shaded and relocated in music-plugin; YouTube breakage is usually not a version problem (LOGIN_REQUIRED -> OAuth/poToken) |
 | maven image (Maven itself) | read its notes like a library: 3.10 brought Resolver 2 and strict model validation; prove it with a cold Docker build (below) |
@@ -169,7 +169,7 @@ Only document what was verified during the run. Say in the report whether the sk
 - **JDAVE 0.1.9 (Renovate #901): do not merge.** It bundles libdave 1.3.0, where `daveSessionProcessProposals`
   and `daveSessionProcessWelcome` lost their two recognized-user parameters; the Java binding is byte-identical
   to 0.1.8 and still passes them. Proven on Discord 2026-12-19: 202 `unrecognized user ID` errors, no audio
-  decrypted; 0.1.8 works in the same channel. Unblocked when a release contains MinnDevelopment/jdave#39; then test real voice.
+  decrypted; 0.1.8 works in the same channel. Unblocked when a release contains MinnDevelopment/jdave#39 (tested on Discord, it works); then run `tools/voice-bench`.
 - **youtube-source**: master moved again (10 commits after our pin by 2026-12-19, including a fix restoring
   Android VR playback and an unfinished OAuth refactor marked 2.0.0). The two Maven artifacts use `2be8e542...-SNAPSHOT` for an unreleased fix.
   Renovate tracks stable GitHub releases through `.github/youtube-source-release.txt`. A PR changing that

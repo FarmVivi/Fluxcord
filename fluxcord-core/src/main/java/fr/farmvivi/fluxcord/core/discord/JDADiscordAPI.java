@@ -86,8 +86,11 @@ public class JDADiscordAPI implements DiscordAPI {
      */
     private void configureDaveSession() {
         try {
+            JDaveSessionFactory jdave = new JDaveSessionFactory();
+            // RtpPaddingDaveSession: temporary, until JDA removes the RTP padding itself
             builder.setAudioModuleConfig(new AudioModuleConfig()
-                    .withDaveSessionFactory(new JDaveSessionFactory()));
+                    .withDaveSessionFactory((callbacks, userId, channelId) ->
+                            new RtpPaddingDaveSession(jdave.createDaveSession(callbacks, userId, channelId))));
             logger.info("DAVE session factory (JDAVE) configured for audio connections");
         } catch (Throwable t) {
             logger.error("Failed to initialize the DAVE native library (JDAVE). Audio connections " +

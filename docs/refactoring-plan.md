@@ -1515,8 +1515,35 @@ Release notes read for every intermediate version. Two bot PRs were already behi
   | `MLS welcome is not valid` | 99 | 0 |
   | Result | nothing decrypted, session reset in a loop | speech transcribed, spoken answer sent |
 
-- **Open:** with 0.1.8 and JDA 6.8.0 on Linux, 153 received packets failed with `Decrypt failed with error code FAILURE`
-  in a session of about two minutes (about 3 s of audio). The November log from Windows (JDA 6.7.0, same JDAVE) has none. Cause unknown; same symptom as
-  MinnDevelopment/jdave#32. Compare with JDA 6.7.0 on the same machine before blaming JDA.
+- **Solved on 2026-12-20 (next section):** with 0.1.8 and JDA 6.8.0 on Linux, 153 received packets failed with
+  `Decrypt failed with error code FAILURE` in a session of about two minutes. Same symptom as MinnDevelopment/jdave#32.
 - **Gemini `1007 CONTENT_TYPE_AUDIO` seen again:** session closed 3 s after opening, once the first 2 s of the answer
   had arrived. Not related to this round: the November log has it too.
+
+## 2026-12-20 — lost voice packets explained, JDAVE kept
+
+**Cause:** Discord clients pad some RTP packets and JDA never removes the padding. The DAVE marker is then no longer at
+the end of the frame, so libdave takes it for an unencrypted frame. Not a JDA 6.8.0 regression: its audio code is
+identical to 6.7.0. Upstream fix: discord-jda/JDA#3182, open since 2026-12-10.
+
+Live test, one speaker, Linux x86-64. "Lost" adds the frames JDAVE lets through still encrypted during the first 10 s,
+which Opus then rejects:
+
+| | Received | Rejected by the library | Lost |
+| --- | --- | --- | --- |
+| JDA 6.7.0, JDAVE 0.1.8 | 1471 | 94 | at least 127 (8.6 %) |
+| JDA 6.8.0, JDAVE 0.1.8 | 1512 | 81 | at least 126 (8.3 %) |
+| JDA 6.8.0, JDAVE with MinnDevelopment/jdave#39 | 1571 | 104 | at least 139 (8.8 %) |
+| JDA 6.8.0, KyokoBot/libdave-jvm 0.2.1 | 950 | 0 | 98 (10.3 %) |
+| JDA 6.8.0 with JDA#3182, JDAVE 0.1.8 | 1173 | 0 | 0 |
+| JDA 6.8.0 with JDA#3182, libdave-jvm 0.2.1 | 1525 | 0 | 0 |
+
+- **Workaround:** `RtpPaddingDaveSession` removes the padding before JDAVE sees the frame. `JdaRtpPaddingBugTest` fails on
+  the first JDA version that fixes the bug and says what to delete.
+- **Decision: stay on JDAVE 0.1.8.** Changing library does not fix the loss. libdave-jvm is the fallback if we ever need
+  Alpine, glibc older than 2.38 (it needs 2.17) or Windows ARM64. Its JDA adapter never leaves passthrough mode: it
+  reports no failure, and it would also accept unencrypted audio.
+- **JDAVE 0.1.9:** still refused. MinnDevelopment/jdave#39 was tested and does repair it.
+- **No Renovate rule and no contribution to JDA** (maintainer's choice): Renovate keeps proposing versions, the test above
+  and `tools/voice-bench` decide.
+- **Unexplained:** why the Windows log of November had no failure.

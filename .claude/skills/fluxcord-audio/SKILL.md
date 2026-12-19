@@ -21,6 +21,9 @@ paths:
 
 ## Voice connection & DAVE
 - JDA voice requires a DAVE implementation (mandatory since 2026-03-01). `core/discord/JDADiscordAPI.configureDaveSession()` sets `JDaveSessionFactory` from `club.minnced:jdave-*` (FFM, Java 25). Natives: `jdave-native-linux-x86-64`, `-linux-aarch64`, `-win-x86-64` in `fluxcord-core/pom.xml`; require glibc ≥ 2.38 → Ubuntu-based Docker images, not Alpine. `Enable-Native-Access: ALL-UNNAMED` is set in the jar manifest (shade + jar plugin).
+- `RtpPaddingDaveSession` wraps every JDAVE session: JDA (6.8.0 and earlier) leaves the RTP padding on received frames, libdave then answers `Decrypt failed with error code FAILURE` and 8 to 10 % of the voice is lost. Temporary: `JdaRtpPaddingBugTest` fails on the first JDA version that fixes it (discord-jda/JDA#3182) and says what to delete.
+- libdave returns the same `FAILURE` for "frame not encrypted" and "decryption failed"; its own log line (logger `LibDave`, DEBUG) tells which. A library reporting no failure proves nothing: in passthrough mode (first 10 s with JDAVE, always with KyokoBot's JDA adapter) encrypted frames come out as success and only Opus rejects them, so also count `OPUS_` errors (logger `AudioConnection`, DEBUG).
+- Before changing JDA or JDAVE, measure real voice with `tools/voice-bench` (README there).
 - Failure symptom: `UnsatisfiedLinkError` / warning from `configureDaveSession` at boot; voice then fails to connect. Running on macOS: no native shipped → voice won't work locally.
 - Joining a channel is done by the plugin (`guild.getAudioManager().openAudioConnection(channel)`); the core only owns the send/receive handler object.
 

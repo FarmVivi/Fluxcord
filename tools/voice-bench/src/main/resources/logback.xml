@@ -1,0 +1,9 @@
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder><pattern>%d{HH:mm:ss.SSS} %-5level %logger{0} - %msg%n</pattern></encoder>
+    </appender>
+    <root level="INFO"><appender-ref ref="CONSOLE"/></root>
+    <!-- The bench counts and explains the failures itself -->
+    <logger name="club.minnced" level="ERROR"/>
+    <logger name="net.dv8tion.jda.internal.audio.AudioPacket" level="ERROR"/>
+</configuration>
