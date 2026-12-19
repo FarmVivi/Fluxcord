@@ -1,6 +1,6 @@
 ################ Build ################
 # Build stage for the full multi-module project
-FROM maven:3.10.2-eclipse-temurin-25-alpine@sha256:171f8311fa21d9b43b3c433af0cfead2dbf55d5ae4b2714e460c77c1e7ff3137 AS build
+FROM maven:3.10.3-eclipse-temurin-25-alpine@sha256:2269dc30d42b130864c97d03a09db6afb2126440eda1338b51b064cf2a717909 AS build
 
 WORKDIR /workspace
 
@@ -18,7 +18,7 @@ RUN mvn -T1C -DskipTests package \
 # JDAVE (DAVE native lib) ships prebuilt natives for glibc only, and they need GLIBC >= 2.38.
 # Ubuntu 24.04 "noble" (glibc 2.39 + recent libstdc++) runs JDAVE's bundled libdave.so as-is,
 # so no native compilation is needed here. Do NOT use an Alpine/musl base: JDAVE has no musl build.
-FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:23481dc33a759b79d62814ceb1ec27a0d1a84da9d7aab0609577427176fbb1b7 AS production
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:4d4dcd22a86e89648ddee73ca484ae307df38d26c33a7475fe0b0458d2da2c0e AS production
 
 ENV APP_DIR=/app \
     BUNDLES_DIR=/opt/fluxcord/bundles \

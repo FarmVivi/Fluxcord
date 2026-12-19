@@ -71,6 +71,10 @@ Before ending a task where this skill was used: fix anything above that turned o
 - 2026-09-22: Mockito forbids **creating and stubbing a mock inside an ongoing `when(...)`**: `when(player.getPlayingTrack()).thenReturn(track("a"))` where `track()` itself stubs fails at runtime with `UnfinishedStubbingException`, pointing at the *setup* line of an unrelated test. Build the inner mock into a local first. Same trap with a helper returning a stubbed mock (`when(plugin.getLanguage()).thenReturn(languageAdapter())`).
 - 2026-09-20: Coverage for SonarCloud is the aggregate `fluxcord-core/target/site/jacoco-aggregate/jacoco.xml` (api + core), built by `mvn verify -pl fluxcord-core -am`; the per-module `site/jacoco/jacoco.xml` shows api at 0 % by construction. SonarCloud itself is readable through the SonarQube MCP server (`search_sonar_issues_in_projects`, `search_files_by_coverage`, project key `FarmVivi_fluxcord`, branch `develop`) when the user has it configured.
 
+- 2026-12-19: On the Linux workstation the remote is `origin`, Maven and JDK 25 are not installed (build in the `maven` image with
+  `podman run --cpus 4`), and the plugin jar is `music-plugin-<version>.jar`, without the `-shaded` suffix. A containerised bot
+  needs `--network host` to reach AI services that listen on localhost only.
+
 ## Known issues / open questions
 - Confirm `mvn -q -pl fluxcord-core -am test` picks up api changes without a prior `install` (it should, same reactor).
 - 2026-09-20: `java.lang.Error: Unresolved compilation problem` in a surefire run means the IDE (ECJ) wrote stale classes into `target/test-classes`; `rm -rf fluxcord-core/target/test-classes` (or a `clean`) before `mvn test -pl fluxcord-core`.

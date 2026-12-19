@@ -94,10 +94,10 @@
       enabled: false,
     },
     {
-      description: 'Temurin tags look like 25.0.5_8-jre-noble; the default docker versioning reads "_8" as a pre-release.',
+      description: 'Temurin tags look like 25.0.5_8-jre-noble, or 25.0.5.1_2-jre-noble for an out-of-cycle security patch; the default docker versioning reads "_8" as a pre-release. The optional fourth number is "build" so that 25.0.5.1_2 ranks above 25.0.5_8.',
       matchDatasources: ['docker'],
       matchPackageNames: ['eclipse-temurin'],
-      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)_(?<build>\\d+)-(?<compatibility>.+)$',
+      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?_(?<revision>\\d+)-(?<compatibility>.+)$',
     },
     {
       description: 'Stay on the Java 25 LTS: non-LTS JDKs (26, 27, 28) go end-of-life after six months. Moving to the next LTS is a deliberate change (pom java.version, setup-java, JDAVE natives) - see the update-deps skill.',

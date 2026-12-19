@@ -1491,3 +1491,32 @@ except the audio is now logged, so the next occurrence will say which one provok
   image and frontend references to digests. The pins retain the versions already in use.
 - `mvn -B -ntp clean package` passed across all eight modules with JDK 27 targeting Java 25.
   The shaded Core JAR contains S3 2.60.2. Dockerfiles and workflows were checked statically.
+
+## 2026-12-19 — dependency round, JDAVE 0.1.9 refused
+
+Release notes read for every intermediate version. Two bot PRs were already behind (logback, AWS SDK).
+
+| | |
+| --- | --- |
+| Taken | JDA 6.8.0, Jackson 2.23.1 (four CVEs), logback 1.6.10, AWS SDK 2.61.4, maven image 3.10.3, eclipse-temurin `25.0.5.1_2` (out-of-cycle security patch), softprops/action-gh-release 3.1.0 |
+| Refused | JDAVE 0.1.9: its bundled libdave 1.3.0 removed two parameters that the Java binding still passes to `daveSessionProcessProposals` and `daveSessionProcessWelcome`. Voice would break and the JVM could crash. Fix proposed upstream in MinnDevelopment/jdave#39 |
+| Not taken | youtube-source: 10 commits after our pin, one restoring Android VR playback, but mixed with an OAuth refactor in progress; needs a playback test |
+
+- **JDA 6.8.0:** an interaction is now marked acknowledged only once its message has been validated, so a malformed
+  reply no longer uses up the only answer. Our reply code only reads `isAcknowledged()`: no change needed.
+- **Renovate:** the temurin rule ignored four-part versions such as `25.0.5.1_2`. Fixed, checked by dry-run.
+- **Found, not fixed:** `INSTALL_PLUGINS='*'` installs nothing. `entrypoint.sh` expands it unquoted
+  (`set -- $INSTALL_PLUGINS`), so the shell replaces `*` with the file names in `/app`.
+- **Voice test on Discord, same code and channel, only JDAVE changed:**
+
+  | | JDAVE 0.1.9 | JDAVE 0.1.8 |
+  | --- | --- | --- |
+  | `unrecognized user ID` | 202 | 0 |
+  | `MLS welcome is not valid` | 99 | 0 |
+  | Result | nothing decrypted, session reset in a loop | speech transcribed, spoken answer sent |
+
+- **Open:** with 0.1.8 and JDA 6.8.0 on Linux, 153 received packets failed with `Decrypt failed with error code FAILURE`
+  in a session of about two minutes (about 3 s of audio). The November log from Windows (JDA 6.7.0, same JDAVE) has none. Cause unknown; same symptom as
+  MinnDevelopment/jdave#32. Compare with JDA 6.7.0 on the same machine before blaming JDA.
+- **Gemini `1007 CONTENT_TYPE_AUDIO` seen again:** session closed 3 s after opening, once the first 2 s of the answer
+  had arrived. Not related to this round: the November log has it too.

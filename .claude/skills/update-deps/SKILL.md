@@ -159,27 +159,37 @@ Only document what was verified during the run. Say in the report whether the sk
 | --- | --- |
 | JDK (pom `java.version`, workflows, temurin/maven images) | LTS only; JDAVE natives (FFM, glibc >= 2.38) must be proven to load on the new JDK; `<source>/<target>` instead of `<release>` in the root pom means a newer build JDK can link newer APIs unnoticed - fix that in the same change |
 | JDA | behaviour changes hide in minor versions (6.7.0 channel obfuscation, mandatory 2026-11-16); couple with JDAVE |
-| JDAVE | native binaries; smoke-test voice |
+| JDAVE | native binaries; smoke-test voice. Compare the bundled libdave version and its C signatures with the Java binding (see Learnings 2026-12-19) |
 | mariadb-java-client 4.x | TLS on by default (`sslMode` documented in `config.yml`, `docs/configuration.md`) |
 | lavaplayer / youtube-source / LavaSrc | shaded and relocated in music-plugin; YouTube breakage is usually not a version problem (LOGIN_REQUIRED -> OAuth/poToken) |
 | maven image (Maven itself) | read its notes like a library: 3.10 brought Resolver 2 and strict model validation; prove it with a cold Docker build (below) |
 
 ## Pending upgrades
 
-- **youtube-source**: the two Maven artifacts use `2be8e542...-SNAPSHOT` for an unreleased fix.
+- **JDAVE 0.1.9 (Renovate #901): do not merge.** It bundles libdave 1.3.0, where `daveSessionProcessProposals`
+  and `daveSessionProcessWelcome` lost their two recognized-user parameters; the Java binding is byte-identical
+  to 0.1.8 and still passes them. Proven on Discord 2026-12-19: 202 `unrecognized user ID` errors, no audio
+  decrypted; 0.1.8 works in the same channel. Unblocked when a release contains MinnDevelopment/jdave#39; then test real voice.
+- **youtube-source**: master moved again (10 commits after our pin by 2026-12-19, including a fix restoring
+  Android VR playback and an unfinished OAuth refactor marked 2.0.0). The two Maven artifacts use `2be8e542...-SNAPSHOT` for an unreleased fix.
   Renovate tracks stable GitHub releases through `.github/youtube-source-release.txt`. A PR changing that
   marker is a reminder to check whether the release includes the fix, test playback, and migrate both
   artifacts together before removing the temporary Maven exclusion.
 - **Next Java LTS**: Renovate is held on 25 on purpose (26/27 are non-LTS and short-lived). Move pom,
   workflows and images together, and widen the three `25` rules in `renovate.json5`.
-- **Maven 3.10.1 (or a Resolver > 2.0.24)**: 3.10.0 logs ~180 `cached not-found ... expiring` WARN lines in the
-  Docker `go-offline` step, one per artifact found in a later repository (music-plugin declares jitpack,
-  lavalink, topi before central). Known upstream bug apache/maven-resolver#2196, fixed by #2197 on master
-  2026-10-20, unreleased as of 2026-11-07. Harmless; merged anyway (Victor, 2026-11-07). Take 3.10.1 when
-  Renovate offers it and check the noise is gone.
 - **slf4j 2.1.0**: only alphas so far (Renovate ignores unstable versions while we are on a stable one).
 
 ## Learnings
+
+- 2026-12-19: **A binding and its native library can disagree without any visible error.** JDAVE 0.1.9 compiled,
+  passed all 1447 tests, loaded its native library and returned a protocol version, yet its voice calls use
+  the wrong C signature. For a native bump: find the bundled library version (`native/build.gradle.kts`), read
+  *its* notes, then diff the C header against the Java binding. A release with no notes is a reason to look.
+- 2026-12-19: Renovate did not offer temurin `25.0.5.1_2`, a security patch: the four-part tag did not match our
+  versioning regex. Fixed and proven by dry-run; still compare with the Docker Hub list in §0.
+- 2026-12-19: Without local Maven or JDK 25, build in a container from the `maven` image with `podman run --cpus N`.
+  `podman build` needs `CONTAINERS_REGISTRIES_CONF` pointing to a file with
+  `unqualified-search-registries = ["docker.io"]` when the host has no registries.conf.
 
 - 2026-12-09: When the shell cannot reach GitHub, the GitHub connector can read the dashboard and fetch
   each PR's unified diff. Check the diff against the local branch with `git apply --check` before applying it.
