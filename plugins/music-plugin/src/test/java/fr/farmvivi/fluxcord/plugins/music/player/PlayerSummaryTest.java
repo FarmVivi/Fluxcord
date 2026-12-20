@@ -17,7 +17,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /** The line an assistant reads before it runs a music command: short, and true. */
-class PlayerStateTest {
+class PlayerSummaryTest {
 
     private final MusicPlayer player = mock(MusicPlayer.class);
     private final TrackScheduler scheduler = mock(TrackScheduler.class);
@@ -48,7 +48,7 @@ class PlayerStateTest {
         when(scheduler.isLoopQueueMode()).thenReturn(true);
 
         assertEquals("music.state.playing[Current] ; music.state.next[1, Next] ; music.state.volume[10]"
-                + " ; music.state.loop_queue", PlayerState.describe(player, lang));
+                + " ; music.state.loop_queue", PlayerSummary.describe(player, lang));
     }
 
     @Test
@@ -58,7 +58,7 @@ class PlayerStateTest {
         when(player.getPlayingTrack()).thenReturn(current);
         when(scheduler.getQueue()).thenReturn(queue);
 
-        String state = PlayerState.describe(player, lang);
+        String state = PlayerSummary.describe(player, lang);
 
         assertTrue(state.contains("[40, Track 0, Track 1, Track 2...]"), state);
         assertTrue(state.length() < 300, "it is sent with every request: " + state.length());
@@ -66,6 +66,6 @@ class PlayerStateTest {
 
     @Test
     void nothingPlayingIsSaid() {
-        assertTrue(PlayerState.describe(player, lang).startsWith("music.state.nothing"));
+        assertTrue(PlayerSummary.describe(player, lang).startsWith("music.state.nothing"));
     }
 }

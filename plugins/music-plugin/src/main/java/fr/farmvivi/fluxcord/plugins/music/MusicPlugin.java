@@ -8,7 +8,7 @@ import fr.farmvivi.fluxcord.api.permissions.Permission;
 import fr.farmvivi.fluxcord.api.permissions.PermissionDefault;
 import fr.farmvivi.fluxcord.api.plugin.AbstractPlugin;
 import fr.farmvivi.fluxcord.plugins.music.commands.*;
-import fr.farmvivi.fluxcord.plugins.music.player.PlayerState;
+import fr.farmvivi.fluxcord.plugins.music.player.PlayerSummary;
 import fr.farmvivi.fluxcord.plugins.music.events.MusicButtonListener;
 import fr.farmvivi.fluxcord.plugins.music.events.MusicModalListener;
 import fr.farmvivi.fluxcord.plugins.music.player.MusicPlayer;
@@ -64,7 +64,7 @@ public class MusicPlugin extends AbstractPlugin {
         // Register commands
         registerCommands();
         getCommands().describeState(guild -> musicManager.findPlayer(guild.getId())
-                .map(player -> PlayerState.describe(player, getLanguage())).orElse(""));
+                .map(player -> PlayerSummary.describe(player, getLanguage())).orElse(""));
 
         // Load configuration
         loadConfiguration();

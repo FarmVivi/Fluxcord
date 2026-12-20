@@ -12,12 +12,12 @@ import java.util.List;
  * <p>For whoever runs commands without seeing the player message. Kept short on purpose: it is read again with
  * every request, so it names the next few tracks and only counts the others.
  */
-public final class PlayerState {
+public final class PlayerSummary {
 
     private static final int NAMED_TRACKS = 3;
     private static final int MAX_TITLE = 60;
 
-    private PlayerState() {
+    private PlayerSummary() {
     }
 
     /**
@@ -35,7 +35,7 @@ public final class PlayerState {
             parts.add(lang.getString(player.isPaused() ? "music.state.paused" : "music.state.playing", title(track)));
         }
         if (!queue.isEmpty()) {
-            String next = String.join(", ", queue.stream().limit(NAMED_TRACKS).map(PlayerState::title).toList());
+            String next = String.join(", ", queue.stream().limit(NAMED_TRACKS).map(PlayerSummary::title).toList());
             parts.add(lang.getString("music.state.next", String.valueOf(queue.size()),
                     queue.size() > NAMED_TRACKS ? next + "..." : next));
         }
