@@ -246,4 +246,29 @@ class FluxcordRuntimeTest {
             connection.disconnect();
         }
     }
+
+    @Test
+    void metricsAreServedNextToTheHealthAndCanBeSwitchedOff() throws Exception {
+        runtime = new FluxcordRuntime(root.toFile(), settings, discord, InputStream.nullInputStream());
+        runtime.startHealthServer(0);
+        String page = body(runtime.getHealthServer().getPort(), "/metrics");
+        assertTrue(page.contains("fluxcord_build_info{version="), page);
+        assertTrue(page.contains("fluxcord_discord_connected 0"), page);
+        assertTrue(page.contains("jvm_memory_used_bytes"), page);
+        runtime.stop();
+
+        config.set("metrics.enabled", false);
+        runtime = new FluxcordRuntime(root.toFile(), CoreSettings.from(config, root.toFile()), discord,
+                InputStream.nullInputStream());
+        runtime.startHealthServer(0);
+        assertEquals(404, status(runtime.getHealthServer().getPort(), "/metrics"));
+    }
+
+    private static String body(int port, String path) throws Exception {
+        try (var client = java.net.http.HttpClient.newHttpClient()) {
+            return client.send(java.net.http.HttpRequest.newBuilder(
+                            java.net.URI.create("http://127.0.0.1:" + port + path)).build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+        }
+    }
 }

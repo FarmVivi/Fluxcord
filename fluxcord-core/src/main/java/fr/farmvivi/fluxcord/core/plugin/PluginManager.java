@@ -1,5 +1,8 @@
 package fr.farmvivi.fluxcord.core.plugin;
 
+import fr.farmvivi.fluxcord.api.metrics.Metrics;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import fr.farmvivi.fluxcord.api.audio.AudioService;
 import fr.farmvivi.fluxcord.api.command.CommandService;
 import fr.farmvivi.fluxcord.api.discord.DiscordAPI;
@@ -47,6 +50,8 @@ public class PluginManager implements PluginLoader, Closeable {
     private final PermissionManager permissionManager;
     private final AudioService audioService;
     private final CommandService commandService;
+    private Function<String, Metrics> metrics = id -> Metrics.none();
+    private Consumer<String> releaseMetrics = id -> { };
 
     // Plugin tracking
     private final Map<String, Plugin> plugins = new ConcurrentHashMap<>();
@@ -89,6 +94,17 @@ public class PluginManager implements PluginLoader, Closeable {
         if (!pluginsFolder.exists() && !pluginsFolder.mkdirs()) {
             logger.warn("Failed to create plugins folder: {}", pluginsFolder.getAbsolutePath());
         }
+    }
+
+    /**
+     * Gives plugins somewhere to put their metrics. To be called before they are loaded.
+     *
+     * @param metrics the metrics of a plugin, by id
+     * @param release forgets those of a plugin, by id
+     */
+    public void setMetrics(Function<String, Metrics> metrics, Consumer<String> release) {
+        this.metrics = metrics;
+        this.releaseMetrics = release;
     }
 
     @Override
@@ -154,7 +170,8 @@ public class PluginManager implements PluginLoader, Closeable {
                     new PluginPermissionAdapter(plugin, permissionManager, languageManager),
                     new PluginLanguageAdapter(descriptor.id(), descriptor.name(), languageManager),
                     new PluginDataStorageAdapter(descriptor.id(), dataStorageManager),
-                    new PluginBinaryStorageAdapter(descriptor.id(), binaryStorageManager)
+                    new PluginBinaryStorageAdapter(descriptor.id(), binaryStorageManager),
+                    metrics.apply(descriptor.id())
             );
 
             // Initialize the plugin (this will register the plugin namespace via PluginLanguageAdapter)
@@ -748,6 +765,7 @@ public class PluginManager implements PluginLoader, Closeable {
         if (commandService != null) {
             commandService.getRegistry().unregisterAll(plugin);
         }
+        releaseMetrics.accept(plugin.getId());
     }
 
     private void markEnabled(Plugin plugin) {

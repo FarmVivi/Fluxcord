@@ -90,7 +90,7 @@ class PluginAdaptersTest {
                 new PluginPermissionAdapter(plugin, permissions, language),
                 new PluginLanguageAdapter("demo", "Demo", language),
                 new fr.farmvivi.fluxcord.api.storage.PluginDataStorageAdapter("demo", new SimpleDataStorageManager(mock(DataStorage.class))),
-                new PluginBinaryStorageAdapter("demo", binary));
+                new PluginBinaryStorageAdapter("demo", binary), fr.farmvivi.fluxcord.api.metrics.Metrics.none());
         plugin.onLoad(context);
     }
 

@@ -89,3 +89,13 @@ audio:
   # Volume (0-100) the other sources are lowered to while a high-priority source plays.
   # 0 mutes them; 20 (default) keeps the music audible in the background.
   ducking-level: 20
+
+# Numbers for a dashboard, in the Prometheus format, on GET /metrics of the health port (8081, or HEALTH_PORT).
+# Meant for a Prometheus on the same private network: never publish that port on the internet, it says which servers
+# the bot is in and what it does there.
+metrics:
+  enabled: true
+  # Memory, garbage collection, threads.
+  jvm: true
+  # Ids of the plugins whose metrics are not wanted, e.g. [ music-plugin ].
+  disabled_plugins: []

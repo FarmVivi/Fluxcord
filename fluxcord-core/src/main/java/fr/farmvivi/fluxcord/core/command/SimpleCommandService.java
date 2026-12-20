@@ -108,6 +108,11 @@ public class SimpleCommandService implements CommandService {
         this.commandSyncDebouncer = new Debouncer(SYNC_DELAY_MS, this::performSynchronization);
     }
 
+    /** Counts the commands from now on. */
+    public void setMetrics(fr.farmvivi.fluxcord.api.metrics.Metrics metrics) {
+        executor.setMetrics(metrics);
+    }
+
     /**
      * Installs what the {@code shutdown} system command triggers (see {@code FluxcordRuntime.requestShutdown}).
      */

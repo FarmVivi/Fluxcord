@@ -304,12 +304,14 @@ public class TrackScheduler extends AudioEventAdapter {
         }
         logger.warn("[{}] Giving up on {} after a second failure", getGuildName(), track.getInfo().title);
         nextTrack();
+        musicPlayer.getPlugin().countFailed(musicPlayer.getGuild().getId(), track);
         musicPlayer.refreshUi();
     }
 
     @Override
     public void onTrackStart(AudioPlayer player, AudioTrack track) {
         logger.info("[{}] Started playing: {}", getGuildName(), track.getInfo().title);
+        musicPlayer.getPlugin().countStarted(musicPlayer.getGuild().getId(), track);
 
         // Freed only when a DIFFERENT track starts. Clearing it here for the same one would have been an
         // endless loop: the retry itself starts the track, so the budget would be handed back before the

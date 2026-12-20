@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
-    <!-- Console appender with similar format to WyLog -->
-    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <charset>UTF-8</charset>
-            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss'Z',UTC} [%level] [%logger{0}] %msg%n</pattern>
-        </encoder>
-    </appender>
+    <!-- The CONSOLE appender, readable or as JSON for a log collector: LOG_FORMAT=TEXT (default) or JSON in the
+         environment. One file each, because Logback prints its whole start-up on an appender declared and unused. -->
+    <include resource="logback-console-${LOG_FORMAT:-TEXT}.xml"/>
 
     <!-- File appender for persistent logging -->
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
@@ -19,7 +15,7 @@
         </rollingPolicy>
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
             <charset>UTF-8</charset>
-            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss'Z',UTC} [%level] [%logger{0}] %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss'Z',UTC} [%level] [%logger{0}] %msg%replace( %kvp){'^ $',''}%n</pattern>
         </encoder>
     </appender>
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<included>
+    <!-- Console appender with similar format to WyLog -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <charset>UTF-8</charset>
+            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss'Z',UTC} [%level] [%logger{0}] %msg%replace( %kvp){'^ $',''}%n</pattern>
+        </encoder>
+    </appender>
+</included>

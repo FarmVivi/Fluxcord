@@ -1,5 +1,8 @@
 package fr.farmvivi.fluxcord.core.command;
 
+import fr.farmvivi.fluxcord.api.metrics.MetricHistogram;
+import fr.farmvivi.fluxcord.api.metrics.MetricCounter;
+import fr.farmvivi.fluxcord.api.metrics.Metrics;
 import fr.farmvivi.fluxcord.api.command.Command;
 import fr.farmvivi.fluxcord.api.command.CommandContext;
 import fr.farmvivi.fluxcord.api.command.CommandResult;
@@ -12,6 +15,7 @@ import net.dv8tion.jda.api.entities.Guild;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,6 +44,8 @@ public class CommandExecutor {
     private final AtomicLong successes = new AtomicLong();
     private final AtomicLong failures = new AtomicLong();
     private final AtomicLong totalExecutionTimeNs = new AtomicLong();
+    private MetricCounter executed = Metrics.none().counter("commands_total", "");
+    private MetricHistogram durations = Metrics.none().histogram("command_duration_seconds", "", null);
     /** user id → command name → cooldown expiry (epoch millis) */
     private final Map<String, Map<String, Long>> cooldowns = new ConcurrentHashMap<>();
 
@@ -111,8 +117,20 @@ public class CommandExecutor {
         totalExecutionTimeNs.addAndGet(elapsedNs);
         (result.isSuccess() ? successes : failures).incrementAndGet();
 
+        String outcome = result.isSuccess() ? "success" : "error";
+        Optional<Guild> guild = context.getGuild();
+        executed.increment(command.getFullName(), guild == null ? "" : guild.map(Guild::getId).orElse(""), outcome);
+        durations.observe(elapsedNs / 1e9, command.getFullName());
+
         eventManager.fireEvent(new CommandExecutedEvent(command, context, result, elapsedNs / 1_000_000));
         return result;
+    }
+
+    /** Counts the commands from now on. */
+    void setMetrics(Metrics metrics) {
+        executed = metrics.counter("commands_total", "Commands executed, by server (empty outside of one) and outcome",
+                "command", "guild", "outcome");
+        durations = metrics.histogram("command_duration_seconds", "How long commands take to run", null, "command");
     }
 
     /** A subcommand without a permission of its own inherits the closest ancestor's. */

@@ -6,6 +6,7 @@ import fr.farmvivi.fluxcord.api.config.Configuration;
 import fr.farmvivi.fluxcord.api.discord.DiscordAPI;
 import fr.farmvivi.fluxcord.api.event.EventManager;
 import fr.farmvivi.fluxcord.api.language.PluginLanguageAdapter;
+import fr.farmvivi.fluxcord.api.metrics.Metrics;
 import fr.farmvivi.fluxcord.api.permissions.PluginPermissionAdapter;
 import fr.farmvivi.fluxcord.api.storage.PluginDataStorageAdapter;
 import fr.farmvivi.fluxcord.api.storage.binary.PluginBinaryStorageAdapter;
@@ -107,4 +108,13 @@ public interface PluginContext {
 
     /** @return this plugin's binary storage (paths under {@code <id>/}) */
     PluginBinaryStorageAdapter getBinaryStorage();
+
+    /**
+     * Numbers for a dashboard, named after this plugin and removed with it.
+     *
+     * @return this plugin's metrics, which do nothing when the operator has switched them off
+     */
+    default Metrics getMetrics() {
+        return Metrics.none();
+    }
 }

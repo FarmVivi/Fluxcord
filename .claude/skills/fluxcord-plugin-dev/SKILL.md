@@ -29,6 +29,8 @@ Engine internals: `fluxcord-plugin-system`. This skill is the plugin author's vi
 - Config: `src/main/resources/config.yml` is copied to `plugins/<id>/config.yml` on first run. Versioned with `config_version`; implement `ConfigurableMigrationPlugin` (or return a class from `getMigrationClass()`) to migrate.
 - Data: `getStorage().getGuildStorage(guildId).set("key", value)` (Gson-serialised). Binary blobs: `getBinaryStorage()`.
 
+- Numbers for a dashboard: `getMetrics().counter/gauge/histogram(...)`, prefixed and released by the core. Labels from a short list only (server, command, outcome), never a user or a title; that goes in a log line with `logger.atInfo().addKeyValue(...)`. See `docs/observability.md`.
+
 ## Maven rules (classloader consequences)
 - `fluxcord-api`, `JDA`, `slf4j-api` → `<scope>provided</scope>`. They are loaded by the core. (`plugin-template/pom.xml` currently says `compile` for `fluxcord-api` — harmless while the template isn't shaded, but wrong; and `fr.farmvivi.fluxcord.api` is **not** in `PluginClassLoader.CORE_PACKAGES`, so a plugin jar that bundles api classes would load its own copy child-first and fail with `ClassCastException`/`LinkageError`. Plan item P3.)
 - Anything else you need at runtime must be **shaded into the plugin jar and relocated** (child-first loader, no shared lib folder): pattern in `plugins/music-plugin/pom.xml` (`maven-shade-plugin`, relocations `dev.arbjerg` → `fr.farmvivi.fluxcord.shaded.dev.arbjerg`, ...). Libraries in `CORE_PACKAGES` (gson, snakeyaml, HikariCP, AWS SDK, slf4j, JDA) come from the core and must not be shaded.

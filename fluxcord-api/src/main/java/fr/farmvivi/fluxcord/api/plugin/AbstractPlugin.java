@@ -5,6 +5,7 @@ import fr.farmvivi.fluxcord.api.config.Configuration;
 import fr.farmvivi.fluxcord.api.discord.DiscordAPI;
 import fr.farmvivi.fluxcord.api.event.EventManager;
 import fr.farmvivi.fluxcord.api.language.PluginLanguageAdapter;
+import fr.farmvivi.fluxcord.api.metrics.Metrics;
 import fr.farmvivi.fluxcord.api.permissions.PluginPermissionAdapter;
 import fr.farmvivi.fluxcord.api.storage.PluginDataStorageAdapter;
 import fr.farmvivi.fluxcord.api.storage.binary.PluginBinaryStorageAdapter;
@@ -137,6 +138,13 @@ public abstract class AbstractPlugin implements Plugin {
     /** Binary storage under this plugin's folder. */
     public PluginBinaryStorageAdapter getBinaryStorage() {
         return context.getBinaryStorage();
+    }
+
+    /** Numbers for a dashboard, named after this plugin and removed with it. */
+    public Metrics getMetrics() {
+        Metrics metrics = context.getMetrics();
+        // A mocked context answers null, and measuring must never be what breaks a plugin.
+        return metrics == null ? Metrics.none() : metrics;
     }
 
     /** @return true while the plugin is fully enabled */

@@ -37,6 +37,7 @@
         <!-- Dependency versions -->
         <slf4j.version>2.0.20</slf4j.version>
         <logback.version>1.6.10</logback.version>
+        <prometheus.version>1.10.0</prometheus.version>
         <jda.version>6.8.0</jda.version>
         <!-- JDAVE: DAVE (Discord E2EE) protocol implementation required for JDA audio.
              Uses the Java 25 Foreign Function & Memory API. https://github.com/MinnDevelopment/jdave
@@ -161,6 +162,23 @@
                 <groupId>org.slf4j</groupId>
                 <artifactId>slf4j-api</artifactId>
                 <version>${slf4j.version}</version>
+            </dependency>
+
+            <!-- Official Prometheus client: the /metrics endpoint. Core only, never seen by a plugin. -->
+            <dependency>
+                <groupId>io.prometheus</groupId>
+                <artifactId>prometheus-metrics-core</artifactId>
+                <version>${prometheus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.prometheus</groupId>
+                <artifactId>prometheus-metrics-exposition-textformats</artifactId>
+                <version>${prometheus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.prometheus</groupId>
+                <artifactId>prometheus-metrics-instrumentation-jvm</artifactId>
+                <version>${prometheus.version}</version>
             </dependency>
 
             <!-- Logback implementation -->

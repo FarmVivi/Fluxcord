@@ -1572,6 +1572,12 @@ somebody said on another.
 **Open:** the voice agent keeps its state when
 somebody else disconnects the bot; `/play` takes the first search result even when it has nothing to do with the request.
 
+## 2026-12-20 — metrics and structured logs
+
+`/metrics` next to the health endpoints, for the engine and for any plugin (`PluginContext.getMetrics()`), and logs as
+JSON with `LOG_FORMAT=JSON`. One dependency added, the official Prometheus client, in the core only. See
+[observability.md](observability.md).
+
 ## 2026-12-20 — Dependabot security alerts in music-plugin
 
 Five alerts, all on libraries that only come in through lavaplayer. Patched versions are pinned in the

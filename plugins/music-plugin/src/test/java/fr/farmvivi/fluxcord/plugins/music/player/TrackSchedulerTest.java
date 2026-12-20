@@ -38,6 +38,7 @@ class TrackSchedulerTest {
         when(guild.getName()).thenReturn("guild");
         musicPlayer = mock(MusicPlayer.class);
         when(musicPlayer.getGuild()).thenReturn(guild);
+        when(musicPlayer.getPlugin()).thenReturn(mock(fr.farmvivi.fluxcord.plugins.music.MusicPlugin.class));
 
         scheduler = new TrackScheduler(musicPlayer, player);
     }

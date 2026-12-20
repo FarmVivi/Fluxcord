@@ -75,6 +75,11 @@ public class MusicManager {
         });
     }
 
+    /** Every player there is, without creating any. */
+    public java.util.Collection<MusicPlayer> getPlayers() {
+        return List.copyOf(players.values());
+    }
+
     /** The guild's player if one exists, without creating it (autocomplete must stay side-effect free). */
     public Optional<MusicPlayer> findPlayer(String guildId) {
         try {

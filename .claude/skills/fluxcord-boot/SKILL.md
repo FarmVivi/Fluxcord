@@ -70,3 +70,5 @@ Verify what you used against the code, fix or delete wrong lines, add dated **Le
 - Hygiene: `YamlConfiguration.save()` (snakeyaml dump) drops every comment of `config.yml`; since B3 the core only calls it on config migration (`setPrefix` global is in-memory now). Characterized by `YamlConfigurationTest.saveDropsComments`.
 - Presence config keys and intent list are hardcoded in `JDADiscordAPI`; plugins needing extra intents must add them in `onPreEnable`.
 - `PluginConfiguration` is still cwd/`plugins.dir`-relative (storage folders are resolved against `baseDir` since B3).
+- 2026-12-20: `core/metrics`: `PrometheusMetrics` (registry, one scope per plugin, guards against bad labels and too many series) behind the API's `Metrics`; `CoreMetrics` for the engine's own. Served by `HealthServer` on `/metrics`, switched by `metrics.*`. The Prometheus library stays in the core, never in the API.
+- 2026-12-20: `LOG_FORMAT=JSON` includes `logback-console-JSON.xml` instead of `-TEXT`, written by our own `JsonLogEncoder`: Logback's puts the key-value pairs in an array, which Loki cannot read by name.

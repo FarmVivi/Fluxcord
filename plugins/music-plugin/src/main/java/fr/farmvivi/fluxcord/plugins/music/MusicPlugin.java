@@ -4,6 +4,8 @@ import fr.farmvivi.fluxcord.api.command.CommandBuilder;
 import fr.farmvivi.fluxcord.api.command.CommandResult;
 import fr.farmvivi.fluxcord.api.command.option.AutocompleteContext;
 import fr.farmvivi.fluxcord.api.command.option.OptionChoice;
+import fr.farmvivi.fluxcord.api.metrics.MetricCounter;
+import fr.farmvivi.fluxcord.api.metrics.Metrics;
 import fr.farmvivi.fluxcord.api.permissions.Permission;
 import fr.farmvivi.fluxcord.api.permissions.PermissionDefault;
 import fr.farmvivi.fluxcord.api.plugin.AbstractPlugin;
@@ -16,6 +18,7 @@ import fr.farmvivi.fluxcord.plugins.music.events.MusicReadyListener;
 import fr.farmvivi.fluxcord.plugins.music.events.MusicVoiceListener;
 import fr.farmvivi.fluxcord.plugins.music.playlist.PlaylistManager;
 import fr.farmvivi.fluxcord.plugins.music.playlist.PlaylistScope;
+import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import net.dv8tion.jda.api.JDA;
 
 import java.util.function.Consumer;
@@ -66,6 +69,8 @@ public class MusicPlugin extends AbstractPlugin {
         getCommands().describeState(guild -> musicManager.findPlayer(guild.getId())
                 .map(player -> PlayerSummary.describe(player, getLanguage())).orElse(""));
 
+        registerMetrics();
+
         // Load configuration
         loadConfiguration();
 
@@ -115,6 +120,37 @@ public class MusicPlugin extends AbstractPlugin {
         }
 
         logger.info("Music Plugin disabled!");
+    }
+
+    private MetricCounter tracksStarted = Metrics.none().counter("tracks_started_total", "");
+    private MetricCounter tracksFailed = Metrics.none().counter("tracks_failed_total", "");
+
+    private void registerMetrics() {
+        tracksStarted = getMetrics().counter("tracks_started_total", "Tracks started, by source", "guild", "source");
+        tracksFailed = getMetrics().counter("tracks_failed_total", "Tracks that could not be played, by source",
+                "guild", "source");
+        getMetrics().gauge("playing", "1 while a track plays, 0 when it is paused or there is none", reading ->
+                musicManager.getPlayers().forEach(player -> reading.set(
+                        player.getPlayingTrack() != null && !player.isPaused() ? 1 : 0, player.getGuild().getId())),
+                "guild");
+        getMetrics().gauge("queue_size", "Tracks waiting after the one playing", reading ->
+                musicManager.getPlayers().forEach(player -> reading.set(
+                        player.getTrackScheduler().getQueueSize(), player.getGuild().getId())), "guild");
+    }
+
+    /** Counts a track that starts. */
+    public void countStarted(String guildId, AudioTrack track) {
+        tracksStarted.increment(guildId, source(track));
+    }
+
+    /** Counts a track that could not be played to its end. */
+    public void countFailed(String guildId, AudioTrack track) {
+        tracksFailed.increment(guildId, source(track));
+    }
+
+    private static String source(AudioTrack track) {
+        return track == null || track.getSourceManager() == null ? "unknown"
+                : track.getSourceManager().getSourceName();
     }
 
     /**

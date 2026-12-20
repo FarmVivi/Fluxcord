@@ -1,5 +1,8 @@
 package fr.farmvivi.fluxcord.core;
 
+import fr.farmvivi.fluxcord.api.metrics.Metrics;
+import fr.farmvivi.fluxcord.core.metrics.CoreMetrics;
+import fr.farmvivi.fluxcord.core.metrics.PrometheusMetrics;
 import fr.farmvivi.fluxcord.api.audio.AudioService;
 import fr.farmvivi.fluxcord.api.command.CommandService;
 import fr.farmvivi.fluxcord.api.discord.DiscordAPI;
@@ -54,6 +57,8 @@ public final class FluxcordRuntime {
     private final SimpleCommandService commandService;
     private final ConsoleCommandService consoleCommandService;
     private final PluginManager pluginManager;
+    /** Null when the configuration switches metrics off. */
+    private final PrometheusMetrics metrics;
 
     private HealthServer healthServer;
     private final CountDownLatch shutdownRequested = new CountDownLatch(1);
@@ -106,10 +111,19 @@ public final class FluxcordRuntime {
 
         this.pluginManager = new PluginManager(pluginsFolder, eventManager, discordAPI, languageManager,
                 dataStorageManager, binaryStorageManager, permissionManager, audioService, commandService);
+
+        this.metrics = settings.metrics().enabled() ? new PrometheusMetrics(settings.metrics().jvm()) : null;
+        if (metrics != null) {
+            CoreMetrics.register(metrics.core(), Fluxcord.VERSION, discordAPI, pluginManager::getPlugins);
+            commandService.setMetrics(metrics.core());
+            pluginManager.setMetrics(id -> settings.metrics().disabledPlugins().contains(id)
+                    ? Metrics.none() : metrics.plugin(id), metrics::release);
+        }
     }
 
     /**
-     * Serves {@code /healthz}, {@code /readyz} (503 until {@link #start()} completed) and {@code /version}.
+     * Serves {@code /healthz}, {@code /readyz} (503 until {@link #start()} completed), {@code /version} and, unless
+     * switched off, {@code /metrics}.
      * Optional; a failure to bind is logged, not fatal.
      *
      * @param port the port, 0 for an ephemeral one
@@ -118,6 +132,7 @@ public final class FluxcordRuntime {
         try {
             healthServer = new HealthServer(port);
             healthServer.setVersion(Fluxcord.VERSION);
+            healthServer.setMetrics(metrics);
             healthServer.start();
         } catch (Exception e) {
             logger.warn("Failed to start health server on port {}: {}", port, e.getMessage());

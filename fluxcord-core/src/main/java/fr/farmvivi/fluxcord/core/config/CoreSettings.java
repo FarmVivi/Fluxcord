@@ -35,7 +35,8 @@ public record CoreSettings(
         List<String> operators,
         DataStorage dataStorage,
         BinaryStorage binaryStorage,
-        AudioSettings audio
+        AudioSettings audio,
+        MetricsSettings metrics
 ) {
     private static final Logger logger = LoggerFactory.getLogger(CoreSettings.class);
     /** The placeholder shipped in the default {@code config.yml}. */
@@ -49,6 +50,20 @@ public record CoreSettings(
         Objects.requireNonNull(dataStorage, "dataStorage");
         Objects.requireNonNull(binaryStorage, "binaryStorage");
         Objects.requireNonNull(audio, "audio");
+        Objects.requireNonNull(metrics, "metrics");
+    }
+
+    /**
+     * {@code metrics.*}.
+     *
+     * @param enabled         whether {@code /metrics} answers at all
+     * @param jvm             whether it includes memory, garbage collection and threads
+     * @param disabledPlugins the ids of the plugins whose metrics are not exposed
+     */
+    public record MetricsSettings(boolean enabled, boolean jvm, List<String> disabledPlugins) {
+        public MetricsSettings {
+            disabledPlugins = List.copyOf(disabledPlugins);
+        }
     }
 
     /** {@code commands.*}: the text-command prefix and which built-in commands are registered. */
@@ -207,7 +222,10 @@ public record CoreSettings(
 
         return new CoreSettings(token, defaultLocale(config), commands,
                 config.getStringList("permissions.operators", List.of()),
-                dataStorage, binaryStorage, AudioSettings.fromConfig(config));
+                dataStorage, binaryStorage, AudioSettings.fromConfig(config),
+                new MetricsSettings(config.getBoolean("metrics.enabled", true),
+                        config.getBoolean("metrics.jvm", true),
+                        config.getStringList("metrics.disabled_plugins", List.of())));
     }
 
     static Locale defaultLocale(Configuration config) {

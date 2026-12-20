@@ -1,5 +1,6 @@
 package fr.farmvivi.fluxcord.core.health;
 
+import fr.farmvivi.fluxcord.core.metrics.PrometheusMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,6 +26,7 @@ public class HealthServer {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicBoolean ready = new AtomicBoolean(false);
     private volatile String version = "unknown";
+    private volatile PrometheusMetrics metrics;
     private ServerSocket serverSocket;
     private ExecutorService executor;
 
@@ -39,9 +41,13 @@ public class HealthServer {
     }
 
     private static void writeResponse(OutputStream out, int status, String body) throws IOException {
-        byte[] payload = body.getBytes(StandardCharsets.UTF_8);
+        writeResponse(out, status, "text/plain; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void writeResponse(OutputStream out, int status, String contentType, byte[] payload)
+            throws IOException {
         String head = "HTTP/1.1 " + status + "\r\n" +
-                "Content-Type: text/plain; charset=utf-8\r\n" +
+                "Content-Type: " + contentType + "\r\n" +
                 "Content-Length: " + payload.length + "\r\n" +
                 "Connection: close\r\n\r\n";
         out.write(head.getBytes(StandardCharsets.US_ASCII));
@@ -102,6 +108,22 @@ public class HealthServer {
         this.version = v;
     }
 
+    /** @param metrics what {@code /metrics} answers with, or null for a 404 */
+    public void setMetrics(PrometheusMetrics metrics) {
+        this.metrics = metrics;
+    }
+
+    /** Reads the headers to their end, and keeps the only one that matters here. */
+    private static String acceptHeader(BufferedReader in) throws IOException {
+        String accept = null;
+        for (String header = in.readLine(); header != null && !header.isEmpty(); header = in.readLine()) {
+            if (header.regionMatches(true, 0, "Accept:", 0, 7)) {
+                accept = header.substring(7).strip();
+            }
+        }
+        return accept;
+    }
+
     private void handle(Socket client) {
         try (client;
              BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.US_ASCII));
@@ -121,6 +143,10 @@ public class HealthServer {
                 }
             } else if ("/version".equals(path)) {
                 body = version;
+            } else if ("/metrics".equals(path) && metrics != null) {
+                PrometheusMetrics.Page page = metrics.scrape(acceptHeader(in));
+                writeResponse(out, 200, page.contentType(), page.body());
+                return;
             } else {
                 status = 404;
                 body = "not-found";
