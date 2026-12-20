@@ -36,9 +36,9 @@ import java.util.Map;
  *       never written to the memory.
  * </ul>
  *
- * <p>Transcription of both sides is asked for explicitly ({@code inputAudioTranscription} and
- * {@code outputAudioTranscription}), and is not optional for this plugin: the memory keeps words, so a
- * session that only exchanged audio would leave nothing behind.
+ * <p>Transcription is asked for explicitly: the memory keeps words, so a session that only exchanged audio would
+ * leave nothing behind. {@code outputAudioTranscription} always, {@code inputAudioTranscription} unless the local
+ * transcriber is the one listening.
  */
 public final class GeminiRealtime implements RealtimeProtocol {
 
@@ -120,9 +120,11 @@ public final class GeminiRealtime implements RealtimeProtocol {
         if (tools != null && !tools.isEmpty()) {
             setup.add("tools", wireTools(tools, !isFirstGeneration()));
         }
-        // Not optional for this plugin: the memory keeps words, and a session that only exchanged audio
-        // would leave nothing behind for the next conversation to remember.
-        setup.add("inputAudioTranscription", inputTranscription(config));
+        // The memory keeps words, so somebody has to write them down. When the local transcriber already does,
+        // the service's own version is billed for nothing.
+        if (!config.heardElsewhere()) {
+            setup.add("inputAudioTranscription", inputTranscription(config));
+        }
         setup.add("outputAudioTranscription", new JsonObject());
         setup.add("realtimeInputConfig", realtimeInput(config.serviceDecidesTurns()));
 

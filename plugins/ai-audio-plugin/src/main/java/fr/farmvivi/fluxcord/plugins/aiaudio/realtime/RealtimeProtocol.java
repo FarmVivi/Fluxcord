@@ -77,9 +77,18 @@ public interface RealtimeProtocol {
      * @param vocabulary          words the input transcriber cannot be expected to guess, the bot's own
      *                            names among them
      * @param language            the BCP 47 tag of the language being spoken, empty when unknown
+     * @param heardElsewhere      true when somebody else writes down what people say, so that the service need not:
+     *                            it bills those words on top of the audio
      */
     record SessionConfig(String instructions, String voice, List<ChatModel.Tool> tools,
-                         boolean serviceDecidesTurns, List<String> vocabulary, String language) {
+                         boolean serviceDecidesTurns, List<String> vocabulary, String language,
+                         boolean heardElsewhere) {
+
+        /** A session whose service writes down what it hears. */
+        public SessionConfig(String instructions, String voice, List<ChatModel.Tool> tools,
+                             boolean serviceDecidesTurns, List<String> vocabulary, String language) {
+            this(instructions, voice, tools, serviceDecidesTurns, vocabulary, language, false);
+        }
 
         public SessionConfig {
             tools = tools == null ? List.of() : List.copyOf(tools);

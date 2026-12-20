@@ -890,3 +890,12 @@ The HTTP clients are tested against a real `com.sun.net.httpserver.HttpServer` o
 than a mocked client: what has to be right is the shape of the bytes on the wire — a multipart body a
 Whisper server accepts, the right JSON field names — and only a real server observes that. Those same
 tests are the local-server case, since a local server differs from a hosted one only by this URL.
+
+## What it costs
+
+The hosted voice service bills the whole session again at every answer. Three things keep that down: only sentences
+meant for the bot are sent, its session closes by itself, and past `conversation.realtime.compact_after_audio_tokens`
+the old audio is replaced by its transcript.
+
+The estimated cost is exposed per server and channel on `/metrics`, and per person in a log line for each answer, from
+the prices under `conversation.realtime.prices`. See [docs/observability.md](../../docs/observability.md).

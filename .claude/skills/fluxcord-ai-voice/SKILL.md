@@ -43,6 +43,7 @@ A **cheap** conversational agent in a Discord voice channel. Check every change 
 | Current state | Each plugin may give **one short line** (`PluginCommandAdapter.describeState`), sent with every request. Watch its size | 2026-12-20 |
 | Personality | Adapts to the channel, the people and what it remembers: dry wit and comebacks with people who tease, never real insults; not the same voice everywhere. Greets by name on `/converse start`, not after a restart | 2026-12-20 |
 | Memory | Two levels, see section 5 | 2026-12-20 |
+| Cost | Trade old audio for text, no transcription by the service, metrics per server and channel, per person in logs only | 2026-12-20 |
 | Memory across servers | A person's tastes follow them. What concerns a server or channel stays there | 2026-12-20 |
 | Memory source | Only what was said **to** the bot and its answers, not what people say to each other | 2026-12-20 |
 
@@ -123,6 +124,21 @@ engineering*), Google (*Live API best practices*, *Function calling*), OpenAI (*
 - Price: $3 / $12 per million audio tokens, 25 tokens per second. Text $0.75 / $4.50. Silence is free. The whole
   session is billed again at every answer, twice when a tool is used. Measured: 0.4 cent for one command in a fresh
   session, 0.6 to 1.3 cents per exchange in a conversation. Instructions and tools: about 2,100 tokens.
+
+### What an answer costs, and what is done about it
+
+Measured on 30 answers, 2026-12-20: about 0.5 cent each. Instructions and tools 0.13, voice heard 0 to 0.2 (it grows), the
+service's hidden thinking 0.1 to 0.27, voice spoken 0.13.
+
+- **Old audio is traded for text**: past `compact_after_audio_tokens` (1,000), `RealtimeConversation.compactIfWorthIt`
+  reopens the session in a silence and gives it the transcript. Seen for real: 406 tokens of audio became 66, and it
+  still knew what had been said.
+- **Input transcription is off** when the local transcriber listens (`heardLocally`).
+- **Thinking cannot be switched off**: 224 to 608 tokens per answer, billed as text, at the lowest level (`MINIMAL`).
+- **The cache never helps us**: 0 cached token in every answer. Google says it needs 4,096 tokens and always recomputes
+  the last 2,050; our sessions are around 2,000. Growing them to reach it would cost more than it saves.
+- Paid tests: a few sessions are fine, say what they cost. Anything bigger needs the maintainer's agreement first.
+- Figures: `VoiceMetrics`, totals per server and channel in `/metrics`, the person in the log line only.
 
 ## 7. Testing: unit tests are not enough
 

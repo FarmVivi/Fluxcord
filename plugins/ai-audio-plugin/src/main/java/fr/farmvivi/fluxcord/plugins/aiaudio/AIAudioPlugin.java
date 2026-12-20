@@ -65,6 +65,7 @@ public class AIAudioPlugin extends AbstractPlugin {
     /** Remembers which channels were being listened to, so a restart resumes rather than ends them. */
     private SessionPersistence sessions;
     private AfterConversation afterConversation;
+    private VoiceMetrics voiceMetrics;
     private boolean persistenceEnabled = true;
     private long persistenceTtlMillis = 3_600_000L;
     /** How often the listening state is written down while the bot runs; see {@link #onPostEnable()}. */
@@ -211,6 +212,7 @@ public class AIAudioPlugin extends AbstractPlugin {
      * reading their own endpoint, the memory, then the services that use them.
      */
     private void initializeServices() {
+        voiceMetrics = new VoiceMetrics(getMetrics(), logger, settings.realtime().prices(), settings.realtime().model());
         http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         memory = new ConversationMemory(getStorage(), settings.memory().channelTurns(), settings.memory().serverTurns(),
                 settings.memory().userTurns(), settings.memory().notes());
@@ -572,6 +574,11 @@ public class AIAudioPlugin extends AbstractPlugin {
     /** @return the persona and mood store, or null before {@code onEnable} */
     public PersonaStore getPersonaStore() {
         return personaStore;
+    }
+
+    /** @return what counts the cost and the delays, or null before {@code onEnable} */
+    public VoiceMetrics getVoiceMetrics() {
+        return voiceMetrics;
     }
 
     /** @return what learns from conversations once they are over, or null before {@code onEnable} */

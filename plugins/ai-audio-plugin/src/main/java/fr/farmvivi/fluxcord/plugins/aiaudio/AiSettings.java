@@ -679,6 +679,50 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
     }
 
     /**
+     * What the hosted voice service charges, in dollars per million tokens.
+     *
+     * <p>Configured because prices change without a release, and only good for an estimate: the invoice is theirs.
+     *
+     * @param cached what a token costs when the service had it in its cache, whatever its kind
+     */
+    public record Prices(double textIn, double audioIn, double cached, double textOut, double audioOut) {
+
+        /** {@code gemini-live-1}, December 2026. */
+        public static final Prices DEFAULTS = new Prices(0.75, 3.0, 0.15, 4.5, 12.0);
+
+        static Prices from(Configuration config, Logger logger) {
+            return new Prices(price(config, "text_in", DEFAULTS.textIn, logger),
+                    price(config, "audio_in", DEFAULTS.audioIn, logger),
+                    price(config, "cached_in", DEFAULTS.cached, logger),
+                    price(config, "text_out", DEFAULTS.textOut, logger),
+                    price(config, "audio_out", DEFAULTS.audioOut, logger));
+        }
+
+        private static double price(Configuration config, String name, double fallback, Logger logger) {
+            String key = "conversation.realtime.prices." + name;
+            String value = config.getString(key, String.valueOf(fallback));
+            try {
+                double price = Double.parseDouble(value == null ? "" : value.strip());
+                if (price >= 0 && Double.isFinite(price)) {
+                    return price;
+                }
+            } catch (NumberFormatException e) {
+                // said below
+            }
+            logger.warn("{} is not a price: '{}', using {}", key, value, fallback);
+            return fallback;
+        }
+
+        /** @return what an answer cost, in dollars */
+        public double of(fr.farmvivi.fluxcord.plugins.aiaudio.realtime.RealtimeProtocol.Event.Usage usage) {
+            long cachedText = Math.min(usage.cached(), usage.textIn());
+            long cachedAudio = Math.min(usage.cached() - cachedText, usage.audioIn());
+            return ((usage.textIn() - cachedText) * textIn + (usage.audioIn() - cachedAudio) * audioIn
+                    + usage.cached() * cached + usage.textOut() * textOut + usage.audioOut() * audioOut) / 1e6;
+        }
+    }
+
+    /**
      * The full-duplex path: a WebSocket session instead of a turn at a time.
      *
      * <p>Off by default, and it is the one capability in this plugin that <strong>nothing has verified against
@@ -692,7 +736,25 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
      */
     public record RealtimeSettings(boolean enabled, RealtimeApi api, String url, String apiKey, String voice,
                                    String model, boolean serviceDecidesTurns, Duration silence,
-                                   boolean wakeLocally, Duration engageWindow, Duration followUp) {
+                                   boolean wakeLocally, Duration engageWindow, Duration followUp,
+                                   long compactAfterAudioTokens, Prices prices) {
+
+        /**
+         * From how many tokens of old audio a session is reopened with its history as text.
+         *
+         * <p>The service bills everything said in a session again at each answer, and keeps it as audio: 25 tokens a
+         * second, four times the price of text. MEASURED, 2026-12-20: about 150 tokens more per exchange, so this is
+         * six or seven exchanges.
+         */
+        private static final int DEFAULT_COMPACT_AFTER_AUDIO_TOKENS = 1_000;
+
+        /** Realtime settings that say nothing about the cost. */
+        public RealtimeSettings(boolean enabled, RealtimeApi api, String url, String apiKey, String voice,
+                                String model, boolean serviceDecidesTurns, Duration silence,
+                                boolean wakeLocally, Duration engageWindow, Duration followUp) {
+            this(enabled, api, url, apiKey, voice, model, serviceDecidesTurns, silence, wakeLocally, engageWindow,
+                    followUp, DEFAULT_COMPACT_AFTER_AUDIO_TOKENS, Prices.DEFAULTS);
+        }
 
         /**
          * The mini model, which is about a third of the flagship's price per minute of conversation and
@@ -813,7 +875,10 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
                     Duration.ofSeconds(config.getInt("conversation.realtime.engage_window_seconds",
                             DEFAULT_ENGAGE_WINDOW_SECONDS)),
                     Duration.ofSeconds(config.getInt("conversation.realtime.follow_up_seconds",
-                            DEFAULT_FOLLOW_UP_SECONDS)));
+                            DEFAULT_FOLLOW_UP_SECONDS)),
+                    Math.max(0, config.getInt("conversation.realtime.compact_after_audio_tokens",
+                            DEFAULT_COMPACT_AFTER_AUDIO_TOKENS)),
+                    Prices.from(config, logger));
         }
 
         /**

@@ -229,6 +229,23 @@ public class SpeechRecognitionService {
         }
     }
 
+    private String transcribe(Guild guild, SpeechSegmenter.Segment segment,
+                              AiSettings.TranscriptionSettings transcription) {
+        VoiceMetrics metrics = plugin.getVoiceMetrics();
+        long start = System.nanoTime();
+        String outcome = "error";
+        try {
+            String text = provider.transcribe(segment.audio(), transcription.language(),
+                    vocabulary(guild, transcription));
+            outcome = text == null || text.isBlank() ? "nothing" : "text";
+            return text;
+        } finally {
+            if (metrics != null) {
+                metrics.transcribed(guild.getId(), outcome, java.time.Duration.ofNanos(System.nanoTime() - start));
+            }
+        }
+    }
+
     private void submit(Guild guild, Session session, SpeechSegmenter.Segment segment) {
         worker.execute(() -> {
             try {
@@ -236,8 +253,7 @@ public class SpeechRecognitionService {
                 if (tooQuietToBeSpeech(guild, segment, transcription)) {
                     return;
                 }
-                String text = provider.transcribe(segment.audio(), transcription.language(),
-                        vocabulary(guild, transcription));
+                String text = transcribe(guild, segment, transcription);
                 if (text == null || text.isBlank()) {
                     // A model that makes nothing of the audio answers an empty line, which is the right
                     // answer to a cough - but it left no trace at all in the log, and that is how a whole

@@ -334,6 +334,21 @@ conversation:
     # sentences meant for somebody else in the room.
     follow_up_seconds: 8
 
+    # GEMINI with wake_locally: from how many tokens of old audio the session is reopened, during a silence, with
+    # its history as text. The service bills the whole session again at every answer and keeps it as audio, which
+    # is four times the price of text and many more tokens. 1000 is six or seven exchanges. What is lost is the
+    # tone of voice of what was said before. 0 never does it.
+    compact_after_audio_tokens: 1000
+
+    # What the service charges, in dollars per million tokens, to estimate the cost in the metrics and in the log.
+    # These are gemini-live-1's, December 2026; change them with the model. The invoice is the only real figure.
+    prices:
+      text_in: 0.75
+      audio_in: 3.00
+      cached_in: 0.15
+      text_out: 4.50
+      audio_out: 12.00
+
 # Letting the model look something up on the web, as a tool call, so it can answer what it does not know
 # instead of answering last year's facts confidently.
 #

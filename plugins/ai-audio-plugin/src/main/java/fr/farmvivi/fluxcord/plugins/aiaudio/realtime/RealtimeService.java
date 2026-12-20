@@ -259,11 +259,15 @@ public class RealtimeService {
                 // Without the handler, the wake gate owns this session and opens another on the bot's name.
                 .endingWhenTheRoomMovesOn(registerHandler ? 0 : MOVED_ON_MS)
                 .knowing(() -> states(guild))
+                .measuredBy(meter(guild.getId()))
                 .reporting(turn -> {
                     if (plugin.getAfterConversation() != null) {
                         plugin.getAfterConversation().said(turn);
                     }
                 });
+        if (!registerHandler && judgesLocally()) {
+            conversation.heardLocally(realtime.compactAfterAudioTokens());
+        }
         self.set(conversation);
 
         String instructions = ConversationPrompt.systemMessageFor(snapshot, now);
@@ -275,6 +279,10 @@ public class RealtimeService {
                 sink -> links.apply(realtime, sink), java.util.List.copyOf(vocabulary));
 
         conversations.put(guild.getId(), conversation);
+        openedAt.put(guild.getId(), now);
+        if (plugin.getVoiceMetrics() != null) {
+            plugin.getVoiceMetrics().sessionOpened(guild.getId(), channel.getId());
+        }
         if (output != null) {
             outputs.put(guild.getId(), output);
         }
@@ -333,6 +341,38 @@ public class RealtimeService {
             return state.getKey() + ": "
                     + (line.length() > MAX_STATE_LENGTH ? line.substring(0, MAX_STATE_LENGTH) + "..." : line);
         }).toList();
+    }
+
+    /** When each session was opened, for how long it lasted. */
+    private final Map<String, Long> openedAt = new ConcurrentHashMap<>();
+
+    private RealtimeConversation.Meter meter(String guildId) {
+        fr.farmvivi.fluxcord.plugins.aiaudio.VoiceMetrics metrics = plugin.getVoiceMetrics();
+        if (metrics == null) {
+            return null;
+        }
+        return new RealtimeConversation.Meter() {
+            @Override
+            public void billed(RealtimeProtocol.Event.Usage usage,
+                               fr.farmvivi.fluxcord.plugins.aiaudio.memory.Turn asker) {
+                metrics.billed(usage, asker);
+            }
+
+            @Override
+            public void firstWords(java.time.Duration waited) {
+                metrics.firstWords(waited);
+            }
+
+            @Override
+            public void failed(String message) {
+                metrics.failed(message);
+            }
+
+            @Override
+            public void compacted() {
+                metrics.compacted(guildId);
+            }
+        };
     }
 
     /** Short enough to feel immediate, cheap enough to run forever; the same figure the segmenter uses. */
@@ -504,6 +544,10 @@ public class RealtimeService {
             timer.cancel(false);
         }
         conversation.close();
+        Long opened = openedAt.remove(guild.getId());
+        if (opened != null && plugin.getVoiceMetrics() != null) {
+            plugin.getVoiceMetrics().sessionClosed(java.time.Duration.ofMillis(clock.getAsLong() - opened));
+        }
         return true;
     }
 

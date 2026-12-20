@@ -43,6 +43,12 @@ class RealtimeTurnTakingTest {
     private final List<Turn> remembered = new ArrayList<>();
     private final AtomicInteger stops = new AtomicInteger();
 
+    private final List<RealtimeProtocol.Event.Usage> billed = new ArrayList<>();
+    private final List<String> billedTo = new ArrayList<>();
+    private int opened;
+    private boolean canOpen = true;
+    private final java.util.Set<Integer> closed = new java.util.HashSet<>();
+
     private RealtimeConversation conversation;
     private Consumer<RealtimeProtocol.Event> events;
 
@@ -344,5 +350,130 @@ class RealtimeTurnTakingTest {
         events.accept(new RealtimeProtocol.Event.ResponseDone());
 
         assertEquals(List.of("Fluxcord, salut", "Salut !"), reported);
+    }
+
+    // ---------------------------------------------------------------- old audio traded for text
+
+    private static final PcmAudio VOICE = new PcmAudio(new byte[960], 24_000, 1);
+
+    private void openLocally(long compactAfter) {
+        conversation = new RealtimeConversation(
+                LoggerFactory.getLogger(RealtimeTurnTakingTest.class), new GeminiRealtime("gemini-live-1"), now::get,
+                List.of(), played::add, stops::incrementAndGet, remembered::add, message -> { },
+                false, SILENCE_MS, spoken -> Address.addressed(spoken, List.of("Fluxcord")))
+                .heardLocally(compactAfter).measuredBy(new RealtimeConversation.Meter() {
+                    @Override
+                    public void billed(RealtimeProtocol.Event.Usage usage, Turn asker) {
+                        billed.add(usage);
+                        billedTo.add(asker == null ? "" : asker.userId());
+                    }
+                });
+        conversation.start(snapshot(), "You are Fluxcord.", "Puck", "bot-1", sink -> {
+            if (!canOpen) {
+                throw new IllegalStateException("no network");
+            }
+            events = sink;
+            int mine = ++opened;
+            return new RealtimeLink() {
+                @Override
+                public void send(String frame) {
+                    sent.add(mine + frame);
+                }
+
+                @Override
+                public void close() {
+                    closed.add(mine);
+                    sink.accept(new RealtimeProtocol.Event.Failure("the realtime connection closed: 1000"));
+                }
+
+                @Override
+                public boolean isOpen() {
+                    return !closed.contains(mine);
+                }
+            };
+        }, List.of("Fluxcord"));
+        events.accept(new RealtimeProtocol.Event.Ready());
+    }
+
+    private void exchange(String userId, String question, String answer, long audioIn) {
+        conversation.offer(new Turn(now.get(), userId, userId, "g1", "My Server", "c1", "General", question), VOICE);
+        events.accept(new RealtimeProtocol.Event.TranscriptDelta(answer));
+        events.accept(new RealtimeProtocol.Event.ResponseDone());
+        events.accept(new RealtimeProtocol.Event.Usage(2_000, audioIn, 0, 100, 100));
+    }
+
+    private void quiet() {
+        now.addAndGet(2_000);
+        conversation.tick();
+    }
+
+    @Test
+    void oncePastTheLimitTheSessionIsReopenedWithWhatWasSaidAsText() {
+        openLocally(1_000);
+        exchange("u1", "Fluxcord, salut", "Salut !", 300);
+        quiet();
+        assertEquals(1, opened, "not worth it yet");
+
+        exchange("u1", "Fluxcord, mets du jazz", "C'est lance.", 1_200);
+        conversation.tick();
+        assertEquals(1, opened, "nobody is left hanging: it waits for a silence");
+        quiet();
+
+        assertEquals(2, opened);
+        assertTrue(closed.contains(1) && conversation.isOpen(), "the first is closed, and its end fails nothing");
+        events.accept(new RealtimeProtocol.Event.Ready());
+        String history = sent.stream().filter(frame -> frame.startsWith("2") && frame.contains("so far"))
+                .findFirst().orElseThrow();
+        assertTrue(history.contains("mets du jazz") && history.contains("C'est lance.") && history.contains("salut"),
+                history);
+        assertFalse(history.contains("inlineData"), "no audio in it");
+
+        quiet();
+        assertEquals(2, opened, "once is enough");
+        exchange("u1", "Fluxcord, encore", "Voila.", 200);
+        assertTrue(sent.getLast().startsWith("2"), "the conversation goes on in the new one");
+    }
+
+    @Test
+    void aSessionThatCannotBeReopenedGoesOnAsItWas() {
+        openLocally(1_000);
+        exchange("u1", "Fluxcord, salut", "Salut !", 1_200);
+        canOpen = false;
+        quiet();
+        quiet();
+
+        assertTrue(conversation.isOpen());
+        exchange("u1", "Fluxcord, encore", "Voila.", 1_300);
+        assertTrue(sent.getLast().startsWith("1"));
+    }
+
+    @Test
+    void itIsNeverReopenedWhenSwitchedOff() {
+        openLocally(0);
+        exchange("u1", "Fluxcord, salut", "Salut !", 50_000);
+        quiet();
+
+        assertEquals(1, opened);
+    }
+
+    @Test
+    void theServiceIsNotPaidToWriteDownWhatTheLocalTranscriberAlreadyDid() {
+        openLocally(0);
+
+        assertTrue(sent.getFirst().contains("outputAudioTranscription"), sent.getFirst());
+        assertFalse(sent.getFirst().contains("inputAudioTranscription"), sent.getFirst());
+    }
+
+    @Test
+    void aBillGoesToWhoeverAskedEvenWhenTheNextPersonIsAlreadyBeingAnswered() {
+        openLocally(0);
+        conversation.offer(new Turn(now.get(), "u1", "u1", "g1", "S", "c1", "C", "Fluxcord, salut"), VOICE);
+        conversation.offer(new Turn(now.get(), "u2", "u2", "g1", "S", "c1", "C", "Fluxcord, et moi ?"), VOICE);
+        events.accept(new RealtimeProtocol.Event.ResponseDone());
+        events.accept(new RealtimeProtocol.Event.Usage(1, 1, 0, 1, 1));
+        events.accept(new RealtimeProtocol.Event.ResponseDone());
+        events.accept(new RealtimeProtocol.Event.Usage(1, 1, 0, 1, 1));
+
+        assertEquals(List.of("u1", "u2"), billedTo);
     }
 }
