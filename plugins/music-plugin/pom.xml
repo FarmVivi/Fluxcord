@@ -47,7 +47,7 @@
 
     <!-- Security floors for libraries that only come in through lavaplayer / youtube-source / LavaSrc (Dependabot
          alerts, 2026-12-20). Drop an entry once those libraries request a patched version themselves.
-         Rhino stays on 1.7.15.x, the line youtube-source is built against; rhino-engine must match rhino. -->
+         rhino and rhino-engine must carry the same version. -->
     <dependencyManagement>
         <dependencies>
             <dependency>
@@ -58,22 +58,22 @@
             <dependency>
                 <groupId>org.json</groupId>
                 <artifactId>json</artifactId>
-                <version>20260719</version>
+                <version>20261213</version>
             </dependency>
             <dependency>
                 <groupId>org.jsoup</groupId>
                 <artifactId>jsoup</artifactId>
-                <version>1.23.2</version>
+                <version>1.24.1</version>
             </dependency>
             <dependency>
                 <groupId>org.mozilla</groupId>
                 <artifactId>rhino</artifactId>
-                <version>1.7.15.1</version>
+                <version>1.9.3</version>
             </dependency>
             <dependency>
                 <groupId>org.mozilla</groupId>
                 <artifactId>rhino-engine</artifactId>
-                <version>1.7.15.1</version>
+                <version>1.9.3</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -112,8 +112,9 @@
         <!-- YouTube source pour LavaPlayer. 1.18.2 (2026-07) is broken by YouTube-side changes (issues #226 #236,
              fixed on master in August/September 2026 but unreleased, see #244). Pinned to a per-commit snapshot
              of master (2026-09-17); switch back to a release as soon as 1.18.3 exists.
-             CHECKED 2026-10-04: this commit IS still the tip of master, and 1.18.2 is still the newest release,
-             so there is nothing newer to move to. Playback failing with "Must find sig function from script" is
+             CHECKED 2026-12-20: 1.18.2 is still the newest release. Master has moved, but 7e11ffa8 (2026-12-05,
+             "restore android vr playback") got intermittent 403 errors where this commit played 10 videos out of
+             10, and what follows it is an unfinished OAuth refactor. Playback failing with "Must find sig function from script" is
              not a stale dependency: the cause is YouTube answering LOGIN_REQUIRED, and the cure is an OAuth
              refresh token or a poToken plus - per upstream - a remote cipher server. See
              providers.youtube.* in the plugin's config.yml. -->

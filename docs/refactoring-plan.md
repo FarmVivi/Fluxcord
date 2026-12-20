@@ -1585,3 +1585,20 @@ Five alerts, all on libraries that only come in through lavaplayer. Patched vers
 - **Found, not fixed, same result with the old versions:** SoundCloud playback fails with
   `Did not detect any supported formats` (lavaplayer 2.2.7), and YouTube finds tracks but cannot play them without
   login (no OAuth token or poToken in this test).
+
+### Same day: latest versions, except JDAVE
+
+| Library | From | To |
+| --- | --- | --- |
+| org.json | 20260719 | 20261213 |
+| jsoup | 1.23.2 | 1.24.1 |
+| rhino, rhino-engine | 1.7.15.1 | 1.9.3 (needs Java 11, JavaScript ES6 by default) |
+| `tools/voice-bench`: logback, maven-dependency-plugin | 1.6.8, 3.8.1 | 1.6.10, 3.11.0 |
+
+- **Everything else** was already on its newest stable version. JDAVE stays on 0.1.8 (maintainer's choice, see above).
+- **Verified:** full build (1504 tests), voice-bench builds, every reference from the already compiled callers resolves,
+  Bandcamp, HTTP and YouTube tracks decode. A sample signature script gives the same result with both Rhino versions; the real
+  YouTube script cannot be compared, its extraction fails with either (`Must find sig function from script`).
+- **youtube-source tried and not taken:** commit 7e11ffa8 ("restore android vr playback") failed on 1 of 10 plays with a
+  403 from ANDROID_VR; our pinned commit played 10 of 10 with the same clients. YouTube does play without login for
+  many videos: the failure noted above depends on the video and on the clients asked.
