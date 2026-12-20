@@ -56,7 +56,7 @@ class CommandSynchronizationTest {
         when(jda.getGuildById("42")).thenReturn(guild);
 
         service = new SimpleCommandService(events, lang, mock(PermissionManager.class),
-                new CoreSettings.Commands("!", false, false, false, false), mock(DataStorageManager.class));
+                new CoreSettings.Commands("!", false, false, false, false, false), mock(DataStorageManager.class));
         service.setJDA(jda);
     }
 
@@ -128,7 +128,7 @@ class CommandSynchronizationTest {
                 new fr.farmvivi.fluxcord.core.storage.SimpleDataStorageManager(new fr.farmvivi.fluxcord.core.storage.file.FileDataStorage(tmp.toFile(), events, 0));
         LanguageManager lang = mock(LanguageManager.class);
         SimpleCommandService withStorage = new SimpleCommandService(events, lang, mock(PermissionManager.class),
-                new CoreSettings.Commands("!", false, false, false, false), storage);
+                new CoreSettings.Commands("!", false, false, false, false, false), storage);
 
         assertEquals("!", withStorage.getPrefix("g1"), "default until a guild override exists");
         withStorage.setPrefix("g1", "?");

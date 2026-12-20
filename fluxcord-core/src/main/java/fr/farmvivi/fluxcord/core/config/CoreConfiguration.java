@@ -176,6 +176,7 @@ public class CoreConfiguration extends EnvAwareYamlConfiguration {
             set("commands.system.help", true);
             set("commands.system.version", true);
             set("commands.system.shutdown", true);
+            set("commands.system.leave", true);
         }
     }
 

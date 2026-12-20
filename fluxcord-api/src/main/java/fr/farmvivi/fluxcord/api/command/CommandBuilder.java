@@ -44,6 +44,19 @@ public interface CommandBuilder {
     CommandBuilder description(String description);
 
     /**
+     * Explains how the command works, when its description is not enough.
+     *
+     * <p>Say what it acts on, what it leaves alone and which command does the thing next to it, in a sentence or
+     * two: "removes the tracks to come; the current one keeps playing, skip it or stop".
+     *
+     * @param details the explanation
+     * @return this builder
+     */
+    default CommandBuilder details(String details) {
+        return this;
+    }
+
+    /**
      * Sets the category of the command.
      *
      * @param category the command category

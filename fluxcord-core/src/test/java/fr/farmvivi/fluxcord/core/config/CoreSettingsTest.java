@@ -28,7 +28,7 @@ class CoreSettingsTest {
 
         assertEquals("abc", s.token());
         assertEquals(Locale.US, s.defaultLocale());
-        assertEquals(new CoreSettings.Commands("!", true, true, true, true), s.commands());
+        assertEquals(new CoreSettings.Commands("!", true, true, true, true, true), s.commands());
         assertEquals(List.of(), s.operators());
         assertEquals(CoreSettings.DataBackend.FILE, s.dataStorage().type());
         assertFalse(s.dataStorage().fallback());

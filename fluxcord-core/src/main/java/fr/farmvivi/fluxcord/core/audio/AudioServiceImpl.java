@@ -1,6 +1,7 @@
 package fr.farmvivi.fluxcord.core.audio;
 
 import fr.farmvivi.fluxcord.api.audio.AudioService;
+import fr.farmvivi.fluxcord.api.audio.events.AudioConnectionClosingEvent;
 import fr.farmvivi.fluxcord.api.audio.events.AudioReceiveHandlerRegisteredEvent;
 import fr.farmvivi.fluxcord.api.audio.events.AudioReceiveHandlerRemovedEvent;
 import fr.farmvivi.fluxcord.api.audio.events.AudioSendHandlerRegisteredEvent;
@@ -211,9 +212,16 @@ public class AudioServiceImpl implements AudioService {
             return;
         }
 
+        // Before anything is torn down: a plugin that only found out afterwards would still think it is playing or
+        // listening, and would bring the bot back after a restart.
+        eventManager.fireEvent(new AudioConnectionClosingEvent(guild));
+
         String guildId = guild.getId();
         AudioPipeline pipeline = pipelines.remove(guildId);
-        if (pipeline != null) {
+        if (pipeline == null) {
+            // No plugin was using the connection, or the last one has just let go of it.
+            guild.getAudioManager().closeAudioConnection();
+        } else {
             pipeline.close();
             logger.debug("Closed audio connection for guild {}", guild.getName());
 

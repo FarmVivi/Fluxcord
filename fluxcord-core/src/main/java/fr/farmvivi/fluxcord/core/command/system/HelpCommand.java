@@ -129,6 +129,11 @@ public class HelpCommand {
                 .setTitle(languageManager.getString(context.getLocale(), "commands.help.title", targetCommand.getName()))
                 .setDescription(targetCommand.getDescription());
 
+        if (!targetCommand.getDetails().isBlank()) {
+            embed.addField(languageManager.getString(context.getLocale(), "commands.help.details"),
+                    targetCommand.getDetails(), false);
+        }
+
         // Add usage
         StringBuilder usage = new StringBuilder();
         usage.append("**").append(languageManager.getString(context.getLocale(), "commands.help.usage")).append(":** ");

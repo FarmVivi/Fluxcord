@@ -16,6 +16,7 @@ import java.util.function.BiFunction;
 public record SimpleCommand(
         String name,
         String description,
+        String details,
         String category,
         List<CommandOption<?>> options,
         List<Command> subcommands,
@@ -46,6 +47,7 @@ public record SimpleCommand(
 
         // Default values for null parameters
         if (category == null) category = "General";
+        if (details == null) details = "";
         if (translationKey == null) translationKey = "command." + name;
 
         // Validation
@@ -70,7 +72,7 @@ public record SimpleCommand(
         if (enabled == this.enabled) {
             return this;
         }
-        return new SimpleCommand(name, description, category, options, subcommands, group, permission,
+        return new SimpleCommand(name, description, details, category, options, subcommands, group, permission,
                 translationKey, aliases, guildOnly, ephemeral, guildIds, isSubcommand, parent, enabled,
                 cooldown, executor);
     }
@@ -83,6 +85,11 @@ public record SimpleCommand(
     @Override
     public String getDescription() {
         return description;
+    }
+
+    @Override
+    public String getDetails() {
+        return details;
     }
 
     @Override
@@ -190,6 +197,7 @@ public record SimpleCommand(
         private final Set<String> guildIds = new HashSet<>();
         private String name;
         private String description;
+        private String details = "";
         private String category = "General";
         private String group;
         private String permission;
@@ -221,6 +229,17 @@ public record SimpleCommand(
          */
         public Builder description(String description) {
             this.description = description;
+            return this;
+        }
+
+        /**
+         * Explains how the command works.
+         *
+         * @param details the explanation
+         * @return this builder
+         */
+        public Builder details(String details) {
+            this.details = details;
             return this;
         }
 
@@ -431,7 +450,7 @@ public record SimpleCommand(
             }
 
             return new SimpleCommand(
-                    name, description, category, options, subcommands, group,
+                    name, description, details, category, options, subcommands, group,
                     permission, translationKey, aliases, guildOnly, ephemeral, guildIds,
                     isSubcommand, parent, enabled, cooldown, executor
             );

@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SimpleCommandRegistryTest {
 
     private static SimpleCommand command(String name, String category, boolean enabled, String... aliases) {
-        return new SimpleCommand(name, "desc", category, null, null, null, null, null,
+        return new SimpleCommand(name, "desc", null, category, null, null, null, null, null,
                 Set.of(aliases), false, false, null, false, null, enabled, 0,
                 (ctx, cmd) -> CommandResult.success());
     }

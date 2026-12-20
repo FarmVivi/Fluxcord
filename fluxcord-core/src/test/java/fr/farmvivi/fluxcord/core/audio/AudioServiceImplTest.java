@@ -197,4 +197,17 @@ public class AudioServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> audioService.registerSendHandler(mockGuild, null, mockSendHandler, 50, 50));
         assertThrows(IllegalArgumentException.class, () -> audioService.setVolume(mockGuild, mockPlugin, 300));
     }
+
+    @Test
+    void leavingTellsThePluginsFirstAndClosesEvenAConnectionNobodyUses() {
+        net.dv8tion.jda.api.managers.AudioManager connection = mock(net.dv8tion.jda.api.managers.AudioManager.class);
+        when(mockGuild.getAudioManager()).thenReturn(connection);
+
+        audioService.closeAudioConnection(mockGuild);
+
+        org.mockito.InOrder order = inOrder(mockEventManager, connection);
+        order.verify(mockEventManager).fireEvent(
+                any(fr.farmvivi.fluxcord.api.audio.events.AudioConnectionClosingEvent.class));
+        order.verify(connection).closeAudioConnection();
+    }
 }

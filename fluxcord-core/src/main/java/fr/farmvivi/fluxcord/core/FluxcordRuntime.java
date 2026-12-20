@@ -101,6 +101,7 @@ public final class FluxcordRuntime {
         this.commandService = new SimpleCommandService(eventManager, languageManager, permissionManager,
                 settings.commands(), dataStorageManager);
         this.commandService.setShutdownHandler(this::requestShutdown);
+        this.commandService.setLeaveHandler(audioService::closeAudioConnection);
         this.consoleCommandService = new ConsoleCommandService(commandService, consoleInput);
 
         this.pluginManager = new PluginManager(pluginsFolder, eventManager, discordAPI, languageManager,

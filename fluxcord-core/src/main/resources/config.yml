@@ -16,6 +16,7 @@ commands:
     version: true   # Enable/disable version command
     shutdown: true  # Enable/disable shutdown command
     perm: true      # Enable/disable perm command (user permission overrides)
+    leave: true     # Enable/disable leave command (anybody in the bot's voice channel can send it away)
 
 # Permissions
 permissions:

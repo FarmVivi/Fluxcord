@@ -54,6 +54,10 @@ Prefix: default from `commands.default-prefix`; per-guild override stored via `D
 Verify what you used against the code, fix or delete wrong lines, add dated **Learnings**, prune resolved **Known issues**. Keep < 300 lines.
 
 ## Learnings
+- 2026-12-20: `CommandBuilder.details(String)` / `Command.getDetails()` explain how a command works beyond Discord's
+  100 characters (shown by `/help`, read by the voice agent). `CommandService.describeState(plugin, guild -> line)` /
+  `getStates(guild)` let a plugin say in one line what its commands act on right now; it is dropped once the plugin
+  has no command left. All default methods, so nothing existing breaks. `SimpleCommand` gained a component.
 - 2026-10-03: **A command must never ask how it was invoked.** `/play` and `MusicManager` resolved the caller
   by `instanceof` on `getOriginalEvent()` (slash, message, else null), so a modal, a console line or a call
   made on somebody's behalf resolved to nobody and the command refused with "not in a voice channel". Fixed by

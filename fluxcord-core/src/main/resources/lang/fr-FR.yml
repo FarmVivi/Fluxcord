@@ -24,6 +24,7 @@ commands:
     options: "Options"
     options_required: "obligatoire"
     subcommands: "Sous-commandes"
+    details: "Comment ça marche"
     category_title: "Catégorie : {0}"
     category_description: "Commandes dans cette catégorie :"
     general_title: "Commandes disponibles"
@@ -41,6 +42,10 @@ commands:
     os: "Système d'exploitation"
     gateway_ping: "Latence Gateway"
     shard: "Shard"
+  leave:
+    left: "J'ai quitté le salon vocal"
+    not_connected: "Je ne suis dans aucun salon vocal"
+    not_in_channel: "Il faut être dans le même salon vocal que moi"
   perm:
     not_operator: "Seuls les opérateurs peuvent gérer les permissions"
     guild_scope_needs_guild: "La portée serveur n'est disponible que depuis un serveur ; utilisez scope: global"

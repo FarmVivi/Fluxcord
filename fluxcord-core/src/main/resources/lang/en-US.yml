@@ -24,6 +24,7 @@ commands:
     options: "Options"
     options_required: "required"
     subcommands: "Subcommands"
+    details: "How it works"
     category_title: "Category: {0}"
     category_description: "Commands in this category:"
     general_title: "Available Commands"
@@ -41,6 +42,10 @@ commands:
     os: "OS"
     gateway_ping: "Gateway Ping"
     shard: "Shard"
+  leave:
+    left: "I left the voice channel"
+    not_connected: "I am not in a voice channel"
+    not_in_channel: "You have to be in the same voice channel as me"
   perm:
     not_operator: "Only operators can manage permissions"
     guild_scope_needs_guild: "The guild scope is only available from a server; use scope: global"

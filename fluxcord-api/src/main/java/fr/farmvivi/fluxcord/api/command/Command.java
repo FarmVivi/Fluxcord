@@ -62,6 +62,19 @@ public interface Command {
     String getPermission();
 
     /**
+     * How the command works, for somebody who has never used it: what it acts on, what it leaves alone, and
+     * which other command does the thing next to it.
+     *
+     * <p>Separate from the description, which Discord caps at 100 characters. Shown by {@code /help} and given to
+     * an assistant that runs commands on somebody's behalf.
+     *
+     * @return the explanation, empty when there is none
+     */
+    default String getDetails() {
+        return "";
+    }
+
+    /**
      * Gets the translation key prefix for this command.
      * This is used for internationalization of command help and responses.
      *

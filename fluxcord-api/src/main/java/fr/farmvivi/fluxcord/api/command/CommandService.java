@@ -195,4 +195,27 @@ public interface CommandService {
      * @return the remaining cooldown time in seconds, or 0 if not on cooldown
      */
     int getRemainingCooldown(String userId, String commandName);
+
+    /**
+     * Declares how a plugin describes the state its commands act on, such as what is playing.
+     *
+     * <p>For whoever runs commands without seeing their effect, an assistant first of all. Replaces what the
+     * plugin declared before, and is forgotten once its commands are unregistered.
+     *
+     * @param plugin the plugin
+     * @param state  one short line for a guild, or an empty string when there is nothing to say; called often, so
+     *               it must be fast and must not block
+     */
+    default void describeState(Plugin plugin, java.util.function.Function<Guild, String> state) {
+    }
+
+    /**
+     * What the plugins say about the state of a guild right now.
+     *
+     * @param guild the guild
+     * @return one line per plugin that has something to say, by plugin name
+     */
+    default java.util.Map<String, String> getStates(Guild guild) {
+        return java.util.Map.of();
+    }
 }

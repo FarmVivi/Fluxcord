@@ -48,7 +48,7 @@ class HelpCommandTest {
         PermissionManager permissions = mock(PermissionManager.class);
         when(permissions.hasPermission(any(), any(), any())).thenReturn(true);
         service = new SimpleCommandService(events, new SimpleLanguageManager(Locale.US), permissions,
-                new CoreSettings.Commands("!", true, false, false, false), mock(DataStorageManager.class));
+                new CoreSettings.Commands("!", true, false, false, false, false), mock(DataStorageManager.class));
         service.setJDA(jda);
         service.enable(); // registers the help command (commands.system.help = true)
 
@@ -93,6 +93,38 @@ class HelpCommandTest {
         assertTrue(out.contains("`admin` - Admin tools"), out);
         assertFalse(out.contains("ping"), "disabled commands are hidden");
         assertTrue(out.indexOf("Music:") < out.indexOf("System:") && out.indexOf("System:") < out.indexOf("Utility:"), "categories sorted");
+    }
+
+    @Test
+    void commandHelpExplainsHowTheCommandWorksWhenItSaysSo() {
+        register("clear", "Clears the queue", "Music", b -> b.details("The current track keeps playing."));
+
+        assertTrue(run("help clear").contains("How it works: The current track keeps playing."));
+        assertFalse(run("help skip").contains("How it works"), "and says nothing otherwise");
+    }
+
+    @Test
+    void aPluginMayDescribeItsStateUntilItsCommandsAreGone() {
+        fr.farmvivi.fluxcord.api.plugin.Plugin plugin = mock(fr.farmvivi.fluxcord.api.plugin.Plugin.class);
+        when(plugin.getName()).thenReturn("Music");
+        net.dv8tion.jda.api.entities.Guild guild = mock(net.dv8tion.jda.api.entities.Guild.class);
+        service.getRegistry().register(new SimpleCommandBuilder().name("queue").description("The queue")
+                .executor((c, cmd) -> CommandResult.success()).build(), plugin);
+
+        service.describeState(plugin, g -> "playing X");
+        assertEquals(java.util.Map.of("Music", "playing X"), service.getStates(guild));
+
+        service.describeState(plugin, g -> " ");
+        assertTrue(service.getStates(guild).isEmpty(), "nothing to say is not a line");
+
+        service.describeState(plugin, g -> {
+            throw new IllegalStateException("broken");
+        });
+        assertTrue(service.getStates(guild).isEmpty(), "one broken plugin does not cost the others theirs");
+
+        service.describeState(plugin, g -> "playing X");
+        service.getRegistry().unregisterAll(plugin);
+        assertTrue(service.getStates(guild).isEmpty(), "a disabled plugin has no state anybody can act on");
     }
 
     @Test

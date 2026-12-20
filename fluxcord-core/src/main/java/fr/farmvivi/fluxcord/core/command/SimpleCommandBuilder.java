@@ -38,6 +38,12 @@ public class SimpleCommandBuilder implements CommandBuilder {
     }
 
     @Override
+    public CommandBuilder details(String details) {
+        builder.details(details);
+        return this;
+    }
+
+    @Override
     public CommandBuilder category(String category) {
         builder.category(category);
         return this;

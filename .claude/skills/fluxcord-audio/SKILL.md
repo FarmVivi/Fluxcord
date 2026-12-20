@@ -38,6 +38,10 @@ paths:
 Verify what you used against the code, fix or delete wrong lines, add dated **Learnings**, prune resolved **Known issues**. Keep < 300 lines.
 
 ## Learnings
+- 2026-12-20: **The voice connection is shared; a plugin only lets go of its own handler.** The music plugin closed it
+  itself five minutes after the last track, hanging up on whoever was talking to the voice agent.
+  `AudioService.closeAudioConnection(guild)` is for leaving on purpose (the `/leave` command): it fires
+  `AudioConnectionClosingEvent` first, so that each plugin puts its things away, then closes.
 - 2026-10-04 (YouTube): playback failing with `Must find sig function from script` is **not** a stale
   dependency. lavaplayer 2.2.7 is current and the pinned `youtube-source` snapshot is the tip of master
   (no 1.18.3 exists). Replay the plugin's own player request before believing the error: ours answered

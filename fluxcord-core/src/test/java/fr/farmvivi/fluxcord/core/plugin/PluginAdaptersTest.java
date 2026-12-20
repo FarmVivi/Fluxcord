@@ -74,7 +74,7 @@ class PluginAdaptersTest {
         when(other.getId()).thenReturn("other");
         when(other.getName()).thenReturn("other");
         commandService = new SimpleCommandService(events, language, permissions,
-                new CoreSettings.Commands("!", false, false, false, false), new SimpleDataStorageManager(mock(DataStorage.class)));
+                new CoreSettings.Commands("!", false, false, false, false, false), new SimpleDataStorageManager(mock(DataStorage.class)));
         commandService.setJDA(jda);
         commandService.enable();
         language.registerNamespace("demo");

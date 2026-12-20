@@ -166,6 +166,6 @@ class SubcommandRoutingTest {
     }
 
     private static CoreSettings.Commands commands(String prefix) {
-        return new CoreSettings.Commands(prefix, false, false, false, false);
+        return new CoreSettings.Commands(prefix, false, false, false, false, false);
     }
 }

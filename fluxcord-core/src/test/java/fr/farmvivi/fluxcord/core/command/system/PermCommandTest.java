@@ -74,7 +74,7 @@ class PermCommandTest {
         permissions.registerPermission(new Perm("music.play", "Play music", PermissionDefault.TRUE), new StubPlugin("music"));
         permissions.registerPermission(new Perm("music.volume", "Change the volume", PermissionDefault.OP), new StubPlugin("music"));
         service = new SimpleCommandService(events, new SimpleLanguageManager(Locale.US), permissions,
-                new CoreSettings.Commands("!", false, false, false, true), new SimpleDataStorageManager(storage));
+                new CoreSettings.Commands("!", false, false, false, true, false), new SimpleDataStorageManager(storage));
         service.setJDA(jda);
         service.enable();
     }

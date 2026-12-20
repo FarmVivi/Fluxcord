@@ -52,7 +52,8 @@ public record CoreSettings(
     }
 
     /** {@code commands.*}: the text-command prefix and which built-in commands are registered. */
-    public record Commands(String defaultPrefix, boolean help, boolean version, boolean shutdown, boolean perm) {
+    public record Commands(String defaultPrefix, boolean help, boolean version, boolean shutdown, boolean perm,
+                           boolean leave) {
         public Commands {
             if (defaultPrefix == null || defaultPrefix.isEmpty()) {
                 throw new IllegalArgumentException("commands.default-prefix cannot be empty");
@@ -167,7 +168,8 @@ public record CoreSettings(
                 config.getBoolean("commands.system.help", true),
                 config.getBoolean("commands.system.version", true),
                 config.getBoolean("commands.system.shutdown", true),
-                config.getBoolean("commands.system.perm", true));
+                config.getBoolean("commands.system.perm", true),
+                config.getBoolean("commands.system.leave", true));
 
         DataBackend dataBackend = backend(DataBackend.class, config.getString("data.storage.type", "FILE"), "data.storage.type");
         Database database = new Database(

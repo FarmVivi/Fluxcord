@@ -56,7 +56,7 @@ class VersionAndShutdownCommandTest {
         when(jda.getGatewayPing()).thenReturn(42L);
         when(jda.getShardInfo()).thenReturn(new ShardInfo(0, 1));
         service = new SimpleCommandService(events, new SimpleLanguageManager(Locale.US), permissions,
-                new CoreSettings.Commands("!", false, true, true, false), new SimpleDataStorageManager(mock(DataStorage.class)));
+                new CoreSettings.Commands("!", false, true, true, false, false), new SimpleDataStorageManager(mock(DataStorage.class)));
         service.setShutdownHandler(shutdownRequested::countDown);
         service.setJDA(jda);
         service.enable();

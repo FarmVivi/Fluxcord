@@ -106,6 +106,15 @@ public class PluginCommandAdapter {
     }
 
     /**
+     * Declares how this plugin describes the state its commands act on, such as what is playing.
+     *
+     * @param state one short line for a guild, or an empty string; see {@link CommandService#describeState}
+     */
+    public void describeState(java.util.function.Function<Guild, String> state) {
+        commandService.describeState(plugin, state);
+    }
+
+    /**
      * Unregisters all commands registered by this plugin.
      *
      * @return the number of commands unregistered

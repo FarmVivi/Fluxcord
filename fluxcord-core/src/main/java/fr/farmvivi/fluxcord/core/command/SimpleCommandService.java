@@ -18,6 +18,7 @@ import fr.farmvivi.fluxcord.core.command.parser.ConsoleCommandParser;
 import fr.farmvivi.fluxcord.core.command.parser.SlashCommandParser;
 import fr.farmvivi.fluxcord.core.command.parser.TextCommandParser;
 import fr.farmvivi.fluxcord.core.command.system.HelpCommand;
+import fr.farmvivi.fluxcord.core.command.system.LeaveCommand;
 import fr.farmvivi.fluxcord.core.command.system.PermCommand;
 import fr.farmvivi.fluxcord.core.command.system.ShutdownCommand;
 import fr.farmvivi.fluxcord.core.command.system.VersionCommand;
@@ -57,12 +58,18 @@ public class SimpleCommandService implements CommandService {
     private JDA jda;
     private boolean enabled;
     private String defaultPrefix;
+    /** How each plugin describes the state its commands act on. */
+    private final Map<Plugin, java.util.function.Function<net.dv8tion.jda.api.entities.Guild, String>> states =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private CommandListener commandListener;
     private boolean systemCommandsRegistered = false;
     private boolean duringInitialization = false;
     // Debounced synchronization using existing Debouncer utility
     private Debouncer commandSyncDebouncer;
     /** What the built-in shutdown command runs; a no-op with a warning until the runtime installs one. */
+    /** What the built-in leave command runs, once the runtime has installed it. */
+    private java.util.function.Consumer<net.dv8tion.jda.api.entities.Guild> leaveHandler =
+            guild -> guild.getAudioManager().closeAudioConnection();
     private Runnable shutdownHandler = () -> logger.warn("No shutdown handler installed: shutdown command ignored");
 
     /**
@@ -108,9 +115,39 @@ public class SimpleCommandService implements CommandService {
         this.shutdownHandler = Objects.requireNonNull(shutdownHandler, "shutdownHandler");
     }
 
+    /**
+     * Installs what the {@code leave} system command triggers (see {@code AudioService.closeAudioConnection}).
+     */
+    public void setLeaveHandler(java.util.function.Consumer<net.dv8tion.jda.api.entities.Guild> leaveHandler) {
+        this.leaveHandler = Objects.requireNonNull(leaveHandler, "leaveHandler");
+    }
+
     @Override
     public CommandRegistry getRegistry() {
         return registry;
+    }
+
+    @Override
+    public void describeState(Plugin plugin, java.util.function.Function<net.dv8tion.jda.api.entities.Guild, String> state) {
+        states.put(Objects.requireNonNull(plugin, "plugin"), Objects.requireNonNull(state, "state"));
+    }
+
+    @Override
+    public Map<String, String> getStates(net.dv8tion.jda.api.entities.Guild guild) {
+        // A plugin with no command left has been disabled: its state describes nothing anybody can act on.
+        states.keySet().removeIf(plugin -> registry.getCommands(plugin).isEmpty());
+        Map<String, String> lines = new TreeMap<>();
+        states.forEach((plugin, state) -> {
+            try {
+                String line = state.apply(guild);
+                if (line != null && !line.isBlank()) {
+                    lines.put(plugin.getName(), line.strip());
+                }
+            } catch (RuntimeException e) {
+                logger.warn("Plugin {} could not describe its state", plugin.getName(), e);
+            }
+        });
+        return lines;
     }
 
     @Override
@@ -421,6 +458,11 @@ public class SimpleCommandService implements CommandService {
         // Register shutdown command if enabled
         if (settings.shutdown()) {
             registerCommand(new ShutdownCommand(languageManager, permissionManager, () -> shutdownHandler.run()).getCommand());
+        }
+
+        // Register leave command if enabled
+        if (settings.leave()) {
+            registerCommand(new LeaveCommand(languageManager, guild -> leaveHandler.accept(guild)).getCommand());
         }
 
         // Register perm command if enabled
