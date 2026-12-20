@@ -21,12 +21,18 @@ import fr.farmvivi.fluxcord.plugins.aiaudio.commands.SilenceCommand;
 import fr.farmvivi.fluxcord.plugins.aiaudio.commands.SpeakCommand;
 import fr.farmvivi.fluxcord.plugins.aiaudio.commands.TranscribeCommand;
 import fr.farmvivi.fluxcord.plugins.aiaudio.memory.ConversationMemory;
+import fr.farmvivi.fluxcord.plugins.aiaudio.memory.NoteTaker;
+import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.AfterConversation;
 import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.ConversationService;
 import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.CommandTools;
+import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.MemoryTools;
+import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.NoteTools;
 import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.ToolSource;
 import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.WebSearchTools;
 import fr.farmvivi.fluxcord.plugins.aiaudio.realtime.RealtimeService;
+import fr.farmvivi.fluxcord.plugins.aiaudio.persona.MoodReader;
 import fr.farmvivi.fluxcord.plugins.aiaudio.persona.PersonaStore;
+import fr.farmvivi.fluxcord.plugins.aiaudio.persona.RoomReader;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -58,6 +64,7 @@ public class AIAudioPlugin extends AbstractPlugin {
     private ConversationMemory memory;
     /** Remembers which channels were being listened to, so a restart resumes rather than ends them. */
     private SessionPersistence sessions;
+    private AfterConversation afterConversation;
     private boolean persistenceEnabled = true;
     private long persistenceTtlMillis = 3_600_000L;
     /** How often the listening state is written down while the bot runs; see {@link #onPostEnable()}. */
@@ -178,6 +185,10 @@ public class AIAudioPlugin extends AbstractPlugin {
             realtime.shutdown();
             realtime = null;
         }
+        if (afterConversation != null) {
+            afterConversation.shutdown();
+            afterConversation = null;
+        }
         if (conversation != null) {
             conversation.shutdown();
             conversation = null;
@@ -202,7 +213,7 @@ public class AIAudioPlugin extends AbstractPlugin {
     private void initializeServices() {
         http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         memory = new ConversationMemory(getStorage(), settings.memory().channelTurns(), settings.memory().serverTurns(),
-                settings.memory().userTurns());
+                settings.memory().userTurns(), settings.memory().notes());
         personaStore = new PersonaStore(getStorage(), settings.persona().persona());
         textToSpeech = new TextToSpeechService(this,
                 new OpenAiTextToSpeech(settings.speech().endpoint(), http));
@@ -213,11 +224,48 @@ public class AIAudioPlugin extends AbstractPlugin {
                 new OpenAiChatModel(settings.chat().endpoint(), http, settings.chat().temperature(),
                         settings.chat().reasoningEffort(), settings.chat().toolReasoningEffort(),
                         settings.chat().audio()), memory, tools);
-        realtime = new RealtimeService(this, memory, tools);
+        afterConversation = lookingBack();
+        List<ToolSource> realtimeTools = new java.util.ArrayList<>(tools);
+        realtimeTools.add(new NoteTools(memory.notes()));
+        if (settings.chat().memoryTools()) {
+            realtimeTools.add(new MemoryTools(memory));
+        }
+        realtime = new RealtimeService(this, memory, realtimeTools);
         // The transcription service feeds the conversation, so it is built last.
         speechRecognition = new SpeechRecognitionService(this, speechToText(), memory);
         wakeGate = buildWakeGate();
     }
+
+    /**
+     * What learns from a conversation once it is over.
+     *
+     * <p>Asks the chat model, which is the local one in the arrangement this was made for, and cold: the same
+     * conversation should give the same notes.
+     */
+    private AfterConversation lookingBack() {
+        OpenAiChatModel model = new OpenAiChatModel(settings.chat().endpoint(), http, NOTE_TEMPERATURE,
+                settings.chat().reasoningEffort());
+        RoomReader room = new RoomReader(this, memory, new MoodReader(model), System::currentTimeMillis);
+        return new AfterConversation(logger, new NoteTaker(model, memory.notes()),
+                // The turn-based path has read the room after each answer already.
+                turn -> {
+                    if (settings.realtime().isUsable()) {
+                        room.read(turn.guildId(), turn.channelId());
+                    }
+                },
+                () -> {
+                    var jda = getContext().getDiscordAPI().getJDA();
+                    return jda == null || jda.getSelfUser() == null ? "bot" : jda.getSelfUser().getId();
+                },
+                settings.persona().persona().language(),
+                java.util.concurrent.Executors.newSingleThreadScheduledExecutor(runnable -> {
+                    Thread thread = new Thread(runnable, "ai-audio-after-conversation");
+                    thread.setDaemon(true);
+                    return thread;
+                }));
+    }
+
+    private static final double NOTE_TEMPERATURE = 0.2;
 
     /**
      * What wakes the bot in a server: the name people see there.
@@ -524,6 +572,11 @@ public class AIAudioPlugin extends AbstractPlugin {
     /** @return the persona and mood store, or null before {@code onEnable} */
     public PersonaStore getPersonaStore() {
         return personaStore;
+    }
+
+    /** @return what learns from conversations once they are over, or null before {@code onEnable} */
+    public AfterConversation getAfterConversation() {
+        return afterConversation;
     }
 
     /** @return what the bot remembers of the conversations, or null before {@code onEnable} */

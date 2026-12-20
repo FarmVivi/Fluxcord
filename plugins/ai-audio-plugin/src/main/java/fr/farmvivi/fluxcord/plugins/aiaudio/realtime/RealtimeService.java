@@ -6,6 +6,7 @@ import fr.farmvivi.fluxcord.plugins.aiaudio.AiSettings;
 import fr.farmvivi.fluxcord.plugins.aiaudio.SpeechRecognitionService;
 import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.ConversationPrompt;
 import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.ToolSource;
+import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.WakeGate;
 import fr.farmvivi.fluxcord.plugins.aiaudio.memory.ConversationContext;
 import fr.farmvivi.fluxcord.plugins.aiaudio.memory.ConversationMemory;
 import fr.farmvivi.fluxcord.plugins.aiaudio.persona.PersonaSnapshot;
@@ -257,7 +258,12 @@ public class RealtimeService {
                         settings.transcription().minLoudnessDbfs()))
                 // Without the handler, the wake gate owns this session and opens another on the bot's name.
                 .endingWhenTheRoomMovesOn(registerHandler ? 0 : MOVED_ON_MS)
-                .knowing(() -> states(guild));
+                .knowing(() -> states(guild))
+                .reporting(turn -> {
+                    if (plugin.getAfterConversation() != null) {
+                        plugin.getAfterConversation().said(turn);
+                    }
+                });
         self.set(conversation);
 
         String instructions = ConversationPrompt.systemMessageFor(snapshot, now);
@@ -399,6 +405,24 @@ public class RealtimeService {
         if (conversation != null) {
             conversation.ask(question, judgesLocally() ? audio : null, history);
         }
+    }
+
+    /**
+     * Says hello to whoever has just started a conversation.
+     *
+     * @param guild  the guild
+     * @param userId who started it
+     */
+    public void greet(Guild guild, String userId) {
+        RealtimeConversation conversation = conversations.get(guild.getId());
+        AudioChannel channel = guild.getAudioManager().getConnectedChannel();
+        if (conversation == null || channel == null) {
+            return;
+        }
+        long now = clock.getAsLong();
+        conversation.greet(userId, displayName(guild, userId), java.time.LocalTime.now(),
+                memory.recentHistory(guild.getId(), channel.getId(), now - WakeGate.HISTORY_MS,
+                        WakeGate.HISTORY_TURNS));
     }
 
     /**

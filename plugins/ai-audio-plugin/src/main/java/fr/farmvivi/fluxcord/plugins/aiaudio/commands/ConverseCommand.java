@@ -108,6 +108,8 @@ public class ConverseCommand extends AiAudioCommand {
         // loud before anything answers is a second request for something they already asked for.
         if (plugin.getSettings().realtime().isUsable() && plugin.getWakeGate() != null
                 && plugin.getWakeGate().engage(guild, output, null)) {
+            // Only here: coming back by itself after a restart is not an arrival.
+            plugin.getRealtime().greet(guild, ctx.getUser().getId());
             ctx.replySuccess(text(ctx, "messages.converse_started_realtime"));
             return;
         }

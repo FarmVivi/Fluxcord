@@ -112,7 +112,7 @@ class MemoryToolsTest {
 
         assertTrue(result.contains("coriandre"), result);
         assertTrue(result.contains("3 day(s) ago"), result);
-        assertTrue(result.contains("across every server"), result);
+        assertTrue(result.contains("on this server"), result);
     }
 
     @Test

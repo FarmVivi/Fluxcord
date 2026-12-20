@@ -68,6 +68,7 @@ packets are streamed (`hear`), as with OpenAI, which gives the words before it a
   written by strangers, hence never in the system prompt.
 - **With each sentence**: what was overheard, then `Now "X" says this to you:`, then the recording.
 - **With each sentence**, before it: the one-line state of each plugin, so "take that off" has a "that".
+- **When it arrives** (`/converse start` only): a request to greet that person by name, with the time of day.
 - **Tools**: bot commands (`CommandTools`, catalogue built at run time), web search, memory, hang up. A tool
   result must say what really happened: the model repeats it. Advice about one command belongs to that
   command's own description in its plugin, never in this one.
@@ -93,12 +94,19 @@ engineering*), Google (*Live API best practices*, *Function calling*), OpenAI (*
 
 ## 5. Memory
 
-Today: raw sentences only (40 per channel, 200 per server, 100 per person), 8 of them given on waking.
-Target, agreed and **not built yet**:
-- *short term*: the channel's last ~10 minutes, with their age, given on waking;
-- *long term*: short lasting notes per person, server and channel, written by the **local** model after a
-  conversation, corrected over time, bounded in number, given automatically;
-- a tool for "remember that..." / "forget that...", and `/forget` must erase the notes too.
+| Level | What | Where | Given |
+| --- | --- | --- | --- |
+| Short term | what was said in the channel in the last 10 minutes, at most 20 turns, with ages | `ConversationMemory.recentHistory` | when a session opens |
+| Long term | short sentences: a person's tastes (every server), other facts about them (this server), the server, the channel | `Notes` | in the context, for the people present |
+| Raw sentences | 40 per channel, 200 per server, 100 per person | `ConversationMemory` | on demand, `MemoryTools`, this server only |
+
+- **Who writes the notes**: `AfterConversation` collects what is said to the bot and its answers, waits for 45 s of
+  quiet (the same local model transcribes), then `NoteTaker` asks three small questions: write, check the old ones,
+  sort the new ones by topic. The code keeps allowed topics only, so anything private or unclassified is dropped.
+- **On request**: `NoteTools` (`remember_this`, `forget_this`). One may note about oneself, the server or the
+  channel, never in somebody else's notes. `/forget` erases notes, and drops what is still waiting to be read.
+- Everything about a person is stored under that person, so forgetting them works across servers.
+- The mood of a realtime session is read at the same moment.
 
 ## 6. Gemini Live rules
 
@@ -146,12 +154,21 @@ turn it is taken**.
   answers 2 to 3 s later and fills with "hmm, one moment".
 - 2026-12-20: Asked to repeat "all of it", the model made up the value `all`, because the choices of an option were
   never shown to it, and the command took it for the current track.
+- 2026-12-20: **Give the small local model one small question at a time.** Asked for the updated list of notes in one
+  go, with a ban on private topics, it noted an illness and a vote every time and lost valid notes. Asked to write
+  freely, then to give each sentence a topic, it let nothing private through. It also stops at the number of items
+  the example shows: give it the exact shape, with every number.
+- 2026-12-20: Character rules work without examples: insulted, it answers with one dry line (9 of 9); told of a lost
+  pet, it drops the jokes (8 of 8 answers). First words of a greeting: 0.6 s.
 - 2026-12-20: The same command is sometimes sent several times when its result is vague. With the real wording
   it was not.
 
 ## Known issues / open questions
 
 - The local transcription is still the weak link: a synthetic French "Chris" is recognised 4 times out of 8.
-- The mood is only read by `ConversationService.converse`, so it never moves in a realtime session.
+- `remember_this` / `forget_this` are called about one time in two: the model answers "noted" and calls nothing. The
+  notes taken after the conversation catch it. The wording of the tools was improved since and not measured again.
+- What is said in the last 45 s before a shutdown is not noted.
+- The greeting exists only with a realtime service.
 - With Gemini and `wake_locally: false`, the bot cannot tell whether it is spoken to; a warning is logged.
 - `conversation.max_reply_tokens` (220) still caps answers on the turn-based path, against the decision on length.

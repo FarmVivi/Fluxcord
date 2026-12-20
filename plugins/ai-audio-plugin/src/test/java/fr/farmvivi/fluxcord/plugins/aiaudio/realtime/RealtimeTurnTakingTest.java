@@ -314,4 +314,35 @@ class RealtimeTurnTakingTest {
         assertDoesNotThrow(() -> events.accept(new RealtimeProtocol.Event.ClosingSoon("second")));
     }
 
+
+    // ---------------------------------------------------------------- greeting, and what is learned
+
+    @Test
+    void whoeverStartsTheConversationIsGreetedByNameAndToldNothingElse() {
+        open(new GeminiRealtime("gemini-live-1"));
+
+        conversation.greet("u1", "Victor", java.time.LocalTime.of(21, 30),
+                List.of(new Turn(START - 120_000, "u2", "Alice", "g1", "My Server", "c1", "General", "on mange")));
+
+        assertEquals(2, sent.size(), "what was said before, then the request: " + sent);
+        assertTrue(sent.getFirst().contains("2 minute(s) ago"), sent.getFirst());
+        assertTrue(sent.getLast().contains("Victor") && sent.getLast().contains("21:30"), sent.getLast());
+        assertTrue(sent.getLast().contains("\"turnComplete\":true"), sent.getLast());
+    }
+
+    @Test
+    void onlyWhatIsSaidToTheBotAndItsAnswersAreReported() {
+        open(new GeminiRealtime("gemini-live-1"));
+        List<String> reported = new java.util.ArrayList<>();
+        conversation.reporting(turn -> reported.add(turn.text()));
+        PcmAudio voice = new PcmAudio(new byte[960], 24_000, 1);
+
+        conversation.offer(new Turn(START, "u2", "Alice", "g1", "My Server", "c1", "General", "on mange quoi"), voice);
+        conversation.offer(new Turn(START, "u1", "Victor", "g1", "My Server", "c1", "General", "Fluxcord, salut"),
+                voice);
+        events.accept(new RealtimeProtocol.Event.TranscriptDelta("Salut !"));
+        events.accept(new RealtimeProtocol.Event.ResponseDone());
+
+        assertEquals(List.of("Fluxcord, salut", "Salut !"), reported);
+    }
 }

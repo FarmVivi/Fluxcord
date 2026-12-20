@@ -50,19 +50,33 @@ public class ConversationMemory {
     private final int channelTurns;
     private final int serverTurns;
     private final int userTurns;
+    private final Notes notes;
+
+    /** The same, without any long-term note. */
+    public ConversationMemory(PluginDataStorageAdapter storage, int channelTurns, int serverTurns,
+                              int userTurns) {
+        this(storage, channelTurns, serverTurns, userTurns, 0);
+    }
 
     /**
      * @param storage      the plugin's namespaced storage
      * @param channelTurns how many turns to keep per voice channel, 0 to keep no channel history
      * @param serverTurns  how many turns to keep per server across its channels, 0 to keep none
      * @param userTurns    how many turns to keep per person across every server, 0 to keep none
+     * @param notes        how many notes the bot may keep by itself in one place, 0 to keep none
      */
     public ConversationMemory(PluginDataStorageAdapter storage, int channelTurns, int serverTurns,
-                              int userTurns) {
+                              int userTurns, int notes) {
         this.storage = storage;
         this.channelTurns = Math.max(0, channelTurns);
         this.serverTurns = Math.max(0, serverTurns);
         this.userTurns = Math.max(0, userTurns);
+        this.notes = new Notes(storage, notes);
+    }
+
+    /** @return the few lasting things kept about people and places */
+    public Notes notes() {
+        return notes;
     }
 
     /** @return true when nothing is recorded at all */
@@ -103,6 +117,20 @@ public class ConversationMemory {
     }
 
     /**
+     * What was said in one voice channel lately, oldest first: the short-term memory.
+     *
+     * @param guildId   the server
+     * @param channelId the voice channel
+     * @param sinceMs   nothing older than this, epoch milliseconds
+     * @param limit     how many turns at most, the most recent ones
+     * @return the turns, oldest first
+     */
+    public List<Turn> recentHistory(String guildId, String channelId, long sinceMs, int limit) {
+        return channelHistory(guildId, channelId, limit).stream()
+                .filter(turn -> turn.timestampMs() >= sinceMs).toList();
+    }
+
+    /**
      * Everything said in one server, across its channels, oldest first.
      *
      * @param guildId the server
@@ -127,13 +155,13 @@ public class ConversationMemory {
     /**
      * Forgets a person's own history. Their turns stay in the channel and server histories, which belong
      * to the conversation rather than to them — {@link #forgetChannel} and {@link #forgetServer} clear
-     * those.
+     * those. The notes about them go too, wherever they were taken.
      *
      * @param userId the person to forget
      * @return true when something was deleted
      */
     public boolean forgetPerson(String userId) {
-        return userScope(userId).clear();
+        return userScope(userId).clear() | notes.forgetPerson(userId);
     }
 
     /**
@@ -144,7 +172,7 @@ public class ConversationMemory {
      * @return true when something was deleted
      */
     public boolean forgetChannel(String guildId, String channelId) {
-        return channelScope(guildId, channelId).clear();
+        return channelScope(guildId, channelId).clear() | notes.forget(Notes.Place.channel(guildId, channelId));
     }
 
     /**
@@ -154,7 +182,7 @@ public class ConversationMemory {
      * @return true when something was deleted
      */
     public boolean forgetServer(String guildId) {
-        return serverScope(guildId).clear();
+        return serverScope(guildId).clear() | notes.forget(Notes.Place.server(guildId));
     }
 
     private ScopedStorage channelScope(String guildId, String channelId) {

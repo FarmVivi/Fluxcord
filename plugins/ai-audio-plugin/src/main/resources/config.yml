@@ -99,6 +99,13 @@ memory:
   # something elsewhere; each turn keeps the server and channel it was said in.
   user_turns: 100
 
+  # Lasting notes the bot may take by itself, per person and per place; 0 takes none. They are short sentences
+  # written by the chat model below once a conversation is over, from what was said TO the bot and nothing
+  # else, and given back to it the next time. What a person likes follows them from server to server; the rest
+  # stays where it was said. Health, politics, religion, money, addresses and the like are thrown away.
+  # "/forget" erases them, and "forget that..." erases one.
+  notes: 8
+
 # The model that answers out loud. Both OpenAI and Ollama serve POST {base_url}/chat/completions, so unlike
 # transcription there is only one shape here - point base_url at whichever runs your model.
 #   Ollama: http://your-host:11434/v1 (note the /v1: the OpenAI-compatible route, not /api)

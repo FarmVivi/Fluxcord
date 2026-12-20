@@ -48,8 +48,10 @@ import java.util.function.LongSupplier;
  */
 public class WakeGate {
 
-    /** How many earlier turns a freshly opened session is given. Enough to follow, cheap enough to send. */
-    static final int HISTORY_TURNS = 8;
+    /** How far back a freshly opened session is told about: the short-term memory. */
+    public static final long HISTORY_MS = 10 * 60_000L;
+    /** And how many turns of it at most. */
+    public static final int HISTORY_TURNS = 20;
 
     private final Logger logger;
     private final LongSupplier clock;
@@ -163,7 +165,8 @@ public class WakeGate {
         if (question == null || question.guildId() == null) {
             return List.of();
         }
-        List<Turn> recent = memory.channelHistory(question.guildId(), question.channelId(), HISTORY_TURNS);
+        List<Turn> recent = memory.recentHistory(question.guildId(), question.channelId(),
+                clock.getAsLong() - HISTORY_MS, HISTORY_TURNS);
         return recent.stream().filter(turn -> !turn.equals(question)).toList();
     }
 

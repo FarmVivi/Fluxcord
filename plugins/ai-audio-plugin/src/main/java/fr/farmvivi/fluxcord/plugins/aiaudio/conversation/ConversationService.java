@@ -10,6 +10,7 @@ import fr.farmvivi.fluxcord.plugins.aiaudio.memory.ConversationMemory;
 import fr.farmvivi.fluxcord.plugins.aiaudio.memory.Turn;
 import fr.farmvivi.fluxcord.plugins.aiaudio.persona.MoodReader;
 import fr.farmvivi.fluxcord.plugins.aiaudio.persona.PersonaSnapshot;
+import fr.farmvivi.fluxcord.plugins.aiaudio.persona.RoomReader;
 import fr.farmvivi.fluxcord.plugins.aiaudio.persona.PersonaStore;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
@@ -48,7 +49,7 @@ public class ConversationService {
     private final ChatModel model;
     private final ConversationMemory memory;
     private final List<ToolSource> toolSources;
-    private final MoodReader moodReader;
+    private final RoomReader roomReader;
     private final Logger logger;
     private final LongSupplier clock;
     private final ExecutorService worker;
@@ -84,15 +85,16 @@ public class ConversationService {
         this.plugin = plugin;
         this.model = model;
         this.memory = memory;
-        this.moodReader = new MoodReader(model);
         List<ToolSource> sources = new ArrayList<>();
         sources.add(new MemoryTools(memory));
+        sources.add(new NoteTools(memory.notes()));
         if (extraTools != null) {
             sources.addAll(extraTools);
         }
         this.toolSources = List.copyOf(sources);
         this.logger = plugin.getLogger();
         this.clock = clock;
+        this.roomReader = new RoomReader(plugin, memory, new MoodReader(model), clock);
         this.worker = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "ai-audio-conversation");
             thread.setDaemon(true);
@@ -259,11 +261,11 @@ public class ConversationService {
                 return;
             }
 
-            remember(guild, channel, snapshot, botId, answer);
+            remember(guild, channel, snapshot, botId, question, answer);
             say(guild, answer);
             // After speaking, never before: reading the room is worth a third of a second and nobody should
             // wait for it to hear the answer.
-            readTheRoom(guild, channel.getId(), snapshot, chat);
+            roomReader.read(guild.getId(), channel.getId());
         } catch (RuntimeException e) {
             logger.warn("Could not answer in guild {}: {}", guild.getId(), e.getMessage());
         }
@@ -278,13 +280,19 @@ public class ConversationService {
      * really said it.
      */
     private void remember(Guild guild, AudioChannel channel, PersonaSnapshot snapshot, String botId,
-                          ChatModel.Answer answer) {
+                          Turn question, ChatModel.Answer answer) {
         if (answer.content().isBlank()) {
             logger.warn("The model answered with audio but no transcript; the turn cannot be remembered");
             return;
         }
-        memory.remember(Turn.now(botId, snapshot.persona().name(), guild.getId(), guild.getName(),
-                channel.getId(), channel.getName(), answer.content()));
+        Turn mine = Turn.now(botId, snapshot.persona().name(), guild.getId(), guild.getName(),
+                channel.getId(), channel.getName(), answer.content());
+        memory.remember(mine);
+        AfterConversation after = plugin.getAfterConversation();
+        if (after != null) {
+            after.said(question);
+            after.said(mine);
+        }
     }
 
     /** Plays the answer: the model's own voice when it has one, a synthesised reading of its text otherwise. */
@@ -372,7 +380,7 @@ public class ConversationService {
     private List<ChatModel.Tool> offeredTools(AiSettings.ChatSettings chat) {
         List<ChatModel.Tool> tools = new ArrayList<>();
         for (ToolSource source : toolSources) {
-            if (source instanceof MemoryTools && !chat.memoryTools()) {
+            if ((source instanceof MemoryTools || source instanceof NoteTools) && !chat.memoryTools()) {
                 continue;
             }
             tools.addAll(source.declarations());
@@ -398,31 +406,6 @@ public class ConversationService {
         }
         logger.warn("The model asked for a tool that is not offered: {}", call.name());
         return "There is no tool called " + call.name() + ".";
-    }
-
-    /**
-     * Asks the model how the room actually feels, and moves the mood towards what it says.
-     *
-     * <p>This replaces adding a little energy per sentence, which measured activity rather than mood — the bot
-     * grew livelier while being told bad news. The reading covers the turns including the answer just given,
-     * which is why it happens here and not in the transcription service.
-     *
-     * @param chat the chat settings, only to know the history depth the model is shown
-     */
-    private void readTheRoom(Guild guild, String channelId, PersonaSnapshot snapshot,
-                             AiSettings.ChatSettings chat) {
-        AiSettings.PersonaSettings persona = plugin.getSettings().persona();
-        PersonaStore store = plugin.getPersonaStore();
-        if (!persona.moodEnabled() || !persona.moodFromModel() || store == null) {
-            return;
-        }
-        moodReader.read(memory.channelHistory(guild.getId(), channelId,
-                Math.max(MoodReader.MAX_TURNS, chat.historyTurns()))).ifPresent(reading -> {
-            double[] deltas = reading.deltasFrom(snapshot.mood(), persona.moodWeight());
-            store.nudgeMood(guild.getId(), channelId, deltas[0], deltas[1], clock.getAsLong());
-            logger.debug("The room reads energy {} warmth {}; moving the mood by {} and {}",
-                    reading.energy(), reading.warmth(), deltas[0], deltas[1]);
-        });
     }
 
     /**

@@ -333,12 +333,16 @@ class ConverseCommandTest {
         WakeGate gate = mock(WakeGate.class);
         when(plugin.getWakeGate()).thenReturn(gate);
         when(gate.engage(same(guild), any(), isNull())).thenReturn(true);
+        net.dv8tion.jda.api.entities.User user = mock(net.dv8tion.jda.api.entities.User.class);
+        when(user.getId()).thenReturn("u1");
+        when(ctx.getUser()).thenReturn(user);
         when(speech.start(same(guild), isNull())).thenReturn(true);
         when(conversation.start(same(guild), any())).thenReturn(true);
 
         run("start");
 
         verify(gate).engage(same(guild), any(), isNull());
+        verify(plugin.getRealtime()).greet(guild, "u1");
         ctxVerifier().replySuccess("messages.converse_started_realtime");
     }
 

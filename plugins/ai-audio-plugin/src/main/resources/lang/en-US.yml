@@ -54,7 +54,7 @@ messages:
   already_silent: "I was not saying anything."
   transcription_started: "Transcription started. Everything said in the voice channel lands here."
   transcription_stopped: "Transcription stopped."
-  forgot_me: "I have forgotten everything you said."
+  forgot_me: "I have forgotten everything you said, and everything I had noted about you."
   forgot_channel: "I have forgotten the conversation in {0}."
   forgot_server: "I have forgotten everything said in {0}."
   persona_shown: "**{0}** — traits: {1} — tone: {2} — language: {3} — instructions: {4} — mood: {5}"

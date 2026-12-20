@@ -47,6 +47,18 @@ public final class ConversationPrompt {
             Answer, then stop. Do not offer more help and do not ask whether that was all.""";
 
     /**
+     * How it behaves with people. The persona an operator writes comes before it and wins.
+     */
+    private static final String CHARACTER_RULES = """
+            # How you are with people
+            You are somebody, not a service: quick, a little dry, warm underneath. Match the person and the
+            moment, in your words and in your voice: lively when they are, quiet when they are, and plain when
+            they only want something done.
+            When somebody teases or insults you, do not apologise, explain or lecture: come back with one short
+            witty line about what they just said. Play, never wound, and never aim at what somebody is. With
+            somebody sad or upset, drop the jokes.""";
+
+    /**
      * How it acts. MEASURED: without the first two lines it announced searches it never made, and reported as
      * done what a tool had not confirmed; with them, and the tools describing themselves, four requests of
      * several steps out of four were carried through (2026-12-20).
@@ -219,6 +231,7 @@ public final class ConversationPrompt {
             out.append(" Your current mood is ").append(mood.label()).append('.');
         }
         out.append("\n\n").append(SPEAKING_RULES);
+        out.append("\n\n").append(CHARACTER_RULES);
         out.append("\n\n").append(ACTING_RULES);
         out.append("\n\n").append(LISTENING_RULES);
         out.append("\n\n").append(canEndTheConversation ? CLOSING_RULE : NOTHING_TO_SAY_RULE);
@@ -273,7 +286,45 @@ public final class ConversationPrompt {
                     .reduce((a, b) -> a + ", " + b).orElse(""));
             out.append('\n');
         }
+        appendNotes(out, snapshot.notes());
         return out.toString();
+    }
+
+    /** Most characters of notes given at once: a full channel of regulars must not become a novel. */
+    private static final int MAX_NOTES_LENGTH = 3_000;
+
+    private static void appendNotes(StringBuilder out, List<PersonaSnapshot.Known> notes) {
+        if (notes.isEmpty()) {
+            return;
+        }
+        out.append("What you remember from before. Let it colour what you say when it fits; never recite it:\n");
+        int limit = out.length() + MAX_NOTES_LENGTH;
+        for (PersonaSnapshot.Known known : notes) {
+            String about = switch (known.place()) {
+                case SERVER -> "this server";
+                case CHANNEL -> "this voice channel";
+                case TASTES, PERSON -> "\"" + known.about() + "\"";
+            };
+            String line = "- about " + about + ": " + String.join(" / ", known.texts()) + "\n";
+            if (out.length() + line.length() > limit) {
+                return;
+            }
+            out.append(line);
+        }
+    }
+
+    /**
+     * Asks for the first word, when somebody has just brought the bot into the conversation.
+     *
+     * @param name the person's display name, which is data like everywhere else
+     * @param time the time of day, so that the greeting fits it
+     * @return the request, to be sent as user content
+     */
+    public static String greetingFor(String name, java.time.LocalTime time) {
+        return "\"" + name.replaceAll("\\s+", " ").strip() + "\" has just brought you into the conversation. It is "
+                + time.format(DateTimeFormatter.ofPattern("HH:mm")) + ". Say hello to them by name, in one short"
+                + " sentence that sounds like you and fits the moment. Use what you remember only if it makes the"
+                + " sentence better. Do not offer help and do not say what you can do.";
     }
 
     private static String describe(PersonaSnapshot.Acquaintance.Level level) {

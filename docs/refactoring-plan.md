@@ -1564,7 +1564,12 @@ Needs, decisions and measurements now live in the `fluxcord-ai-voice` skill; thi
 | Core | `/leave`, open to anybody in the bot's voice channel (`commands.system.leave`) |
 | Music | The player message is found again after a restart, or removed when nothing is resumed; the auto-leave no longer hangs up on the other plugins |
 
-**Open:** a real memory and a personality that adapts (both decided, not built); the voice agent keeps its state when
+**Then, same day:** lasting notes written by the local model after a conversation (`Notes`, `NoteTaker`), "remember
+that" and "forget that", the last ten minutes given with their age, a character that answers teasing, a greeting on
+`/converse start`, and a mood that also moves in a realtime session. `recall_person` no longer tells one server what
+somebody said on another.
+
+**Open:** the voice agent keeps its state when
 somebody else disconnects the bot; `/play` takes the first search result even when it has nothing to do with the request.
 
 ## 2026-12-20 — Dependabot security alerts in music-plugin

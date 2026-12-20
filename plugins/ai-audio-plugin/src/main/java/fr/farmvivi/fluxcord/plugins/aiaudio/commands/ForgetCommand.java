@@ -30,6 +30,10 @@ public class ForgetCommand extends AiAudioCommand {
      * @param scope {@link #ME}, {@link #CHANNEL} or {@link #SERVER}
      */
     public void execute(CommandContext ctx, String scope) {
+        if (plugin.getAfterConversation() != null) {
+            // First, or what was said a minute ago would be noted right after having been erased.
+            plugin.getAfterConversation().forget();
+        }
         String wanted = scope == null ? ME : scope.toLowerCase(java.util.Locale.ROOT);
         if (ME.equals(wanted)) {
             plugin.getMemory().forgetPerson(ctx.getUser().getId());

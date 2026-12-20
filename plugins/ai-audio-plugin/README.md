@@ -42,6 +42,21 @@ Three independent histories, each sized on its own in `config.yml`, each turned 
 | `memory.server_turns` | one server, all its channels | the longer-running memory of a community |
 | `memory.user_turns` | one person, **across every server** | what somebody told the bot elsewhere |
 
+On top of those, the bot keeps **notes**: a few short sentences that last (`memory.notes`, 8 per person and per
+place by default, `0` for none).
+
+- They are written **after** a conversation, once the channel has been quiet with the bot for 45 seconds, by the
+  model configured under `chat` — a local one if you want nothing to leave your machine.
+- Only what was said **to** the bot, and its answers, is looked at. What people say to each other is not.
+- What a person likes, and how they want to be spoken to, follows them to every server. Anything else about them,
+  about the server or about a channel stays where it was said.
+- Health, politics, religion, intimacy, money, addresses and passwords are sorted out by a second question to the
+  model and thrown away. A model can be wrong: treat this as a filter, not as a guarantee.
+- "Remember that..." keeps a note for good, "forget that..." erases one, and `/forget` erases them all.
+
+When somebody speaks to it, the bot is given those notes, and what was said in the channel in the last ten
+minutes.
+
 Each turn keeps who said it (id and display name), where (server and channel, both id and name) and when.
 Nothing is a prompt: names and text stay in their own fields, because a Discord nickname is chosen by its
 owner and must never be able to become an instruction to a model.
@@ -323,7 +338,7 @@ one:
 | --- | --- |
 | `recall_this_conversation` | what was said earlier in this voice channel |
 | `recall_this_server` | what was said on this server, across its channels |
-| `recall_person` | what one person said, on any server, including before today |
+| `recall_person` | what one person said on this server, including before today |
 
 The model then asks only when it is missing something, instead of paying for a bigger `history_turns` on every
 turn — at the cost of one extra request per lookup, so a slow model is worse off with this on than off.

@@ -2,7 +2,10 @@ package fr.farmvivi.fluxcord.plugins.aiaudio.persona;
 
 import fr.farmvivi.fluxcord.plugins.aiaudio.memory.ConversationContext;
 import fr.farmvivi.fluxcord.plugins.aiaudio.memory.ConversationMemory;
+import fr.farmvivi.fluxcord.plugins.aiaudio.memory.Note;
+import fr.farmvivi.fluxcord.plugins.aiaudio.memory.Notes;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -21,9 +24,26 @@ import java.util.List;
  * @param mood        how it feels here, already faded to now
  * @param conversation where it is, who is present and what was said
  * @param familiarity how well it knows each person present
+ * @param notes       the lasting things it knows about them and about the place
  */
 public record PersonaSnapshot(Persona persona, Mood mood, ConversationContext conversation,
-                              List<Acquaintance> familiarity) {
+                              List<Acquaintance> familiarity, List<Known> notes) {
+
+    /**
+     * What is noted about one person or one place.
+     *
+     * @param about a person's display name, or null for the place
+     * @param place where the notes come from
+     * @param texts the notes, never empty
+     */
+    public record Known(String about, Notes.Place.Kind place, List<String> texts) {
+    }
+
+    /** The same, knowing nothing lasting. */
+    public PersonaSnapshot(Persona persona, Mood mood, ConversationContext conversation,
+                           List<Acquaintance> familiarity) {
+        this(persona, mood, conversation, familiarity, List.of());
+    }
 
     /** Remembered turns from which someone stops being a stranger. */
     public static final int KNOWN_FROM = 5;
@@ -46,7 +66,26 @@ public record PersonaSnapshot(Persona persona, Mood mood, ConversationContext co
         List<Acquaintance> familiarity = conversation.present().stream()
                 .map(participant -> Acquaintance.of(participant, memory))
                 .toList();
-        return new PersonaSnapshot(persona, mood, conversation, familiarity);
+        return new PersonaSnapshot(persona, mood, conversation, familiarity, notes(memory.notes(), conversation));
+    }
+
+    private static List<Known> notes(Notes notes, ConversationContext conversation) {
+        List<Known> known = new ArrayList<>();
+        String guildId = conversation.guildId();
+        add(known, null, Notes.Place.server(guildId), notes);
+        add(known, null, Notes.Place.channel(guildId, conversation.channelId()), notes);
+        conversation.present().forEach(person -> {
+            add(known, person.displayName(), Notes.Place.tastes(person.userId()), notes);
+            add(known, person.displayName(), Notes.Place.person(person.userId(), guildId), notes);
+        });
+        return List.copyOf(known);
+    }
+
+    private static void add(List<Known> known, String about, Notes.Place place, Notes notes) {
+        List<String> texts = notes.in(place).stream().map(Note::text).toList();
+        if (!texts.isEmpty()) {
+            known.add(new Known(about, place.kind(), texts));
+        }
     }
 
     /** @return true when there is nobody to talk to */

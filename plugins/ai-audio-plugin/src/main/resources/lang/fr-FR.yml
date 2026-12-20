@@ -54,7 +54,7 @@ messages:
   already_silent: "Je ne disais rien."
   transcription_started: "Transcription démarrée. Tout ce qui est dit en vocal arrive ici."
   transcription_stopped: "Transcription arrêtée."
-  forgot_me: "J'ai oublié tout ce que tu as dit."
+  forgot_me: "J'ai oublié tout ce que tu as dit, et tout ce que j'avais noté sur toi."
   forgot_channel: "J''ai oublié la conversation de {0}."
   forgot_server: "J''ai oublié tout ce qui a été dit sur {0}."
   persona_shown: "**{0}** — traits : {1} — ton : {2} — langue : {3} — instructions : {4} — humeur : {5}"

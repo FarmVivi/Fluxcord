@@ -57,6 +57,7 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
     private static final int DEFAULT_CHANNEL_TURNS = 40;
     private static final int DEFAULT_SERVER_TURNS = 200;
     private static final int DEFAULT_USER_TURNS = 100;
+    private static final int DEFAULT_NOTES = 8;
 
     /**
      * What the bot hears with, and how a stream of audio is cut into utterances.
@@ -118,8 +119,14 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
      * @param channelTurns turns remembered per voice channel, 0 to remember none
      * @param serverTurns  turns remembered per server across its channels, 0 to remember none
      * @param userTurns    turns remembered per person across every server, 0 to remember none
+     * @param notes        lasting notes the bot may take by itself about one person or place, 0 to take none
      */
-    public record MemorySettings(int channelTurns, int serverTurns, int userTurns) {
+    public record MemorySettings(int channelTurns, int serverTurns, int userTurns, int notes) {
+
+        /** The same, with the default number of notes. */
+        public MemorySettings(int channelTurns, int serverTurns, int userTurns) {
+            this(channelTurns, serverTurns, userTurns, DEFAULT_NOTES);
+        }
     }
 
 
@@ -180,7 +187,8 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
                 new MemorySettings(
                         Math.max(0, config.getInt("memory.channel_turns", DEFAULT_CHANNEL_TURNS)),
                         Math.max(0, config.getInt("memory.server_turns", DEFAULT_SERVER_TURNS)),
-                        Math.max(0, config.getInt("memory.user_turns", DEFAULT_USER_TURNS))),
+                        Math.max(0, config.getInt("memory.user_turns", DEFAULT_USER_TURNS)),
+                        Math.max(0, config.getInt("memory.notes", DEFAULT_NOTES))),
                 PersonaSettings.from(config),
                 ChatSettings.from(config, timeout),
                 WebSearchSettings.from(config, timeout),
