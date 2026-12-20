@@ -1566,3 +1566,22 @@ Needs, decisions and measurements now live in the `fluxcord-ai-voice` skill; thi
 
 **Open:** a real memory and a personality that adapts (both decided, not built); the voice agent keeps its state when
 somebody else disconnects the bot; `/play` takes the first search result even when it has nothing to do with the request.
+
+## 2026-12-20 — Dependabot security alerts in music-plugin
+
+Five alerts, all on libraries that only come in through lavaplayer. Patched versions are pinned in the
+`dependencyManagement` of `plugins/music-plugin/pom.xml`.
+
+| Library | Before | After |
+| --- | --- | --- |
+| jsoup | 1.16.1 | 1.23.2 (1.24.1 removes deprecated APIs and is not needed for the fix) |
+| commons-io | 2.13.0 | 2.22.0 |
+| org.json | 20240303 | 20260719 |
+| rhino, rhino-engine | 1.7.14 | 1.7.15.1 (youtube-source asks for 1.7.15; Maven was giving it 1.7.14) |
+
+- **Verified:** full build (1504 tests); the 55 references lavaplayer, youtube-source and LavaSrc make to these
+  libraries all resolve; with the built jar, outside Discord, a Bandcamp track and an HTTP MP3 decode. The number from the
+  Rhino advisory blocked the old version until the 80 s timeout and takes 2 ms now.
+- **Found, not fixed, same result with the old versions:** SoundCloud playback fails with
+  `Did not detect any supported formats` (lavaplayer 2.2.7), and YouTube finds tracks but cannot play them without
+  login (no OAuth token or poToken in this test).

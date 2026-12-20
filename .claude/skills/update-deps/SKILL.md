@@ -181,6 +181,11 @@ Only document what was verified during the run. Say in the report whether the sk
 
 ## Learnings
 
+- 2026-12-20: **Security alerts on transitive libraries**: list them with `gh api repos/FarmVivi/Fluxcord/dependabot/alerts?state=open`,
+  pin the patched version in the `dependencyManagement` of the module that pulls them. An advisory text can contradict
+  its own "patched version": settle it with a `compare/<tag>...<fix commit>`. No test covers these libraries, so check that
+  the already compiled callers still link, then play tracks from the built jar through `DefaultAudioPlayerManager`
+  (no Discord needed). Put the old jars first on the classpath for a baseline: SoundCloud and YouTube failed with both.
 - 2026-12-19: **A binding and its native library can disagree without any visible error.** JDAVE 0.1.9 compiled,
   passed all 1447 tests, loaded its native library and returned a protocol version, yet its voice calls use
   the wrong C signature. For a native bump: find the bundled library version (`native/build.gradle.kts`), read
