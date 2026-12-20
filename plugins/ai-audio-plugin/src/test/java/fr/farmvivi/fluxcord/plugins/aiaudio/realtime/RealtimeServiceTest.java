@@ -159,8 +159,8 @@ class RealtimeServiceTest {
         var frame = JsonParser.parseString(sent.get(0)).getAsJsonObject();
         assertEquals("session.update", frame.get("type").getAsString());
         var session = frame.getAsJsonObject("session");
-        assertTrue(session.get("instructions").getAsString().contains("Fluxcord"),
-                "the persona, built by the same code the turn-based path uses");
+        assertTrue(session.get("instructions").getAsString().contains("You are the assistant"),
+                "built by the same code the turn-based path uses");
         assertEquals("marin",
                 session.getAsJsonObject("audio").getAsJsonObject("output").get("voice").getAsString());
     }

@@ -19,6 +19,8 @@ service next to the bot in the cluster. No native library, no SDK, nothing bundl
 | `/persona <show\|set\|reset> [field] [value] [scope]` | Shows or adjusts who the bot is here | none for `show`, `ai-audio-plugin.admin` to change it |
 | `/converse <start\|stop>` | Lets the bot answer out loud what is said | `ai-audio-plugin.transcribe` |
 
+To send the bot out of the voice channel, use the core's `/leave`: it stops the conversation and the listening as well.
+
 `/converse start` starts transcription too — the bot cannot answer what it does not hear — and
 `/converse stop` stops it again. Only the listening it started: if you ran `/transcribe start` separately,
 that survives. The asymmetry was there on purpose at first, on the grounds that a written record without a
@@ -584,7 +586,7 @@ conversation:
     api: "OPENAI"          # or GEMINI
     url: "wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1-mini"
     api_key: ""
-    model: "gemini-2.5-flash-native-audio-latest"   # GEMINI only: this API names the model in the first frame
+    model: "gemini-live-1"   # GEMINI only: this API names the model in the first frame
     voice: "marin"         # GEMINI voices are different: Puck, Charon, Kore...
 ```
 
@@ -592,9 +594,7 @@ conversation:
 (`BidiGenerateContent`) share no field names at all: one puts an event's name in a `"type"` field and the
 model in the URL, the other tells you what happened by which top-level key a frame has and names the model
 in the first frame. `RealtimeProtocol` is the interface, `OpenAiRealtime` and `GeminiRealtime` the two
-dialects, and `RealtimeConversation` does not know which it is talking to. Google is there because it costs
-roughly a tenth as much per minute of conversation, which for a bot that sits in a voice channel is the
-difference between a demo and something left switched on.
+dialects, and `RealtimeConversation` does not know which it is talking to.
 
 Four differences between them cost real work, each one a way this could have silently half-worked:
 
@@ -612,6 +612,24 @@ Four differences between them cost real work, each one a way this could have sil
 Google also needs `inputAudioTranscription` and `outputAudioTranscription` asked for explicitly, and this
 plugin always asks: the memory keeps words, so a session that only exchanged audio would leave nothing
 behind.
+
+#### With Google, only what is meant for the bot is sent
+
+Google gives the words of a sentence only once it answers it, so the bot cannot wait for them to decide whether it
+was being spoken to. With `wake_locally` (the default) and the plugin closing turns, the **local transcriber
+therefore keeps listening during the session**, and each sentence is judged here:
+
+1. it contains the bot's name, as people see it in the server: it is for the bot;
+2. it comes from the person just answered, within `follow_up_seconds`, and nobody else has spoken: it is too;
+3. otherwise the local chat model decides, and when in doubt it is not.
+
+A sentence for the bot goes out as one message: what people said to each other meanwhile (text, 12 sentences at most),
+one line per plugin on how things are right now, who is speaking, and the recording. Nothing else leaves the machine.
+Somebody who speaks to the bot while it answers somebody else waits their turn. A sentence that is not for the bot
+ends the session once eight seconds have passed since the last exchange; silence ends it after
+`engage_window_seconds`.
+
+The rest of this section describes the streamed session, which OpenAI uses.
 
 With this on, `/converse start` opens one WebSocket session for the channel instead of running the four-step
 relay. The service hears continuously and decides itself when somebody has stopped talking, which buys the two
@@ -658,7 +676,8 @@ no error anybody would see.
   accumulates binary frames as bytes rather than as text, because a multi-byte character can be split across
   two frames and large frames do fragment in practice.
 - **A wrong Gemini model name is not a soft failure**: the handshake succeeds, the setup frame is accepted, and
-  the socket is then closed with 1008. Use a name that lists `bidiGenerateContent` in `GET /v1beta/models`.
+  the socket is then closed with 1008. Use a name that lists `bidiGenerateContent` in `GET /v1beta/models`
+  (`gemini-live-1` was not in that list on 2026-12-19, and works).
 
 What the documentation had right, and is now confirmed from a real session: `response.output_audio.delta` and
 `response.output_audio_transcript.delta` (the names that moved since the beta), `response.done`,
@@ -684,11 +703,24 @@ the argument against leaving it that way.
 | | Cheapest that does the job | Price per 1M tokens (in / out, audio) |
 | --- | --- | --- |
 | OpenAI | `gpt-realtime-2.1-mini` | $10 / $20 |
-| Google | `gemini-2.5-flash-native-audio-latest` | **$0.50 / $2.00** |
+| Google | `gemini-live-1` | $3.00 / $12.00 |
 
-Both are the shipped defaults. Google's flagship live model (`gemini-3.8-live`) is $3.00 / $12.00, so the
-native-audio 2.5 is six times cheaper for the same job and was measured doing it. Across providers the gap is
-roughly twentyfold on output, which is why the second dialect exists.
+Both are the shipped defaults. Every Google live model this plugin was tried with has the same audio price,
+`gemini-2.5-flash-native-audio` included: the $0.50 / $2.00 this file used to give for it is its **text** price.
+So the choice between them is about behaviour, measured on 2026-12-19 with 20 sessions per model, a synthetic
+French voice and fake tools:
+
+| | `gemini-2.5-flash-native-audio-latest` | **`gemini-live-1`** | `gemini-4-live` |
+| --- | --- | --- | --- |
+| First words, no tool | 2.7 s | **0.45 s** | 0.55 s |
+| First words, one command | 3.2 s | **1.5 s** | 1.6 s |
+| Three commands in one sentence | 4 of 4 | 4 of 4 | 4 of 4 |
+| Sessions closed by the service (1007) | 7 of 20 | 0 | 0 |
+| Answered nothing when spoken to | 0 | 0 | 1 |
+
+`gemini-live-1` sometimes sends the same command twice (1 session of 20). Functions are declared `BLOCKING`,
+because these models otherwise speak before knowing the result: `gemini-4-live` then said its sentence twice
+in 14 sessions of 20.
 
 #### What a realtime session costs, and the decision not to gate it
 
@@ -698,7 +730,14 @@ tokens**, so about **10 tokens per second** of somebody talking.
 | | Per hour of *actual speech* |
 | --- | --- |
 | OpenAI `gpt-realtime-2.1-mini` | ~$0.36 |
-| Gemini `2.5-flash-native-audio-latest` | ~$0.02–0.06 |
+| Gemini `gemini-live-1` | $0.30 heard, $1.08 spoken by the bot |
+
+Google counts 25 tokens per second in both directions, which is its published $0.005 and $0.018 per minute.
+**The whole session is billed again at every answer**, and an answer that uses a tool reads it twice. Measured on
+2026-12-20 with the plugin's real classes: 0.4 cent for "next track" in a fresh session, 0.6 to 1.3 cents per
+exchange in a conversation of six, about 4.5 cents for the six. The instructions and the tools weigh about 2,100
+tokens; what grows is the audio heard and spoken so far, which is why hanging up soon matters. The debug log gives
+the tokens of every answer (`Billed tokens`).
 
 The figure that settles it is one nobody has to pay for: **silence is already free**. JDA only delivers audio
 packets while somebody is actually transmitting, so an idle channel sends nothing and a channel where people
@@ -707,10 +746,11 @@ talk half the time costs half. There is no 24-hour stream to switch off.
 **So the session is only opened once the bot has been addressed** (`conversation.realtime.wake_locally`,
 on by default). The free local transcriber listens to the channel on the operator's own hardware; a hosted
 session is opened when somebody says the bot's name, hears the channel directly while it is open — that is
-what makes it full duplex — and closes again `engage_window_seconds` after the last thing said or answered,
-so a follow-up needs no name. The bill is then the conversation and nothing else.
+what makes it full duplex — and closes again `engage_window_seconds` after the last thing said to the bot or
+by it, so a follow-up needs no name. People talking to each other do not keep it open: a sentence the local
+classifier judges not to be for the bot ends the session once eight seconds have passed since the last exchange. The bill is then the conversation and nothing else.
 
-The two listeners share one receive handler, because the core allows one per plugin per guild: engaging
+With OpenAI, the two listeners share one receive handler, because the core allows one per plugin per guild: engaging
 **diverts** the audio at `TranscriptionSession` rather than registering a second handler. Diverted, not
 duplicated — transcribing the same sentence locally *and* remotely would cost twice and remember it twice.
 
@@ -822,12 +862,10 @@ Both are only reachable from Ollama's native route, which this plugin already sp
 
 ## What is next
 
-- **Watch the realtime path work against the real service.** Everything else in this plugin was shaped by
-  measuring it — the token budget, the reasoning effort, the date in the prompt, the JSON for the mood — and this
-  is the one capability that has not had that treatment. Expect the first run to find something.
-- **Which realtime service to keep.** Both dialects are written and neither has met its service. The
-  interesting comparison is not quality, it is cost per minute against how often the cheaper one needs a
-  second attempt.
+- **A real memory**: today it is the last raw sentences. Planned: the last minutes of the channel, plus short lasting
+  notes per person, server and channel, written by the local model.
+- **A personality that adapts**: the mood is only read on the turn-based path, so it never changes in a realtime
+  session.
 
 ## Tests
 

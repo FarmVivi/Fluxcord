@@ -49,6 +49,7 @@ class RealtimeAddressingTest {
     private final List<String> asked = new ArrayList<>();
     /** What the classifier answers next. */
     private boolean verdict;
+    private boolean open = true;
 
     private RealtimeConversation conversation;
     private Consumer<RealtimeProtocol.Event> events;
@@ -78,15 +79,18 @@ class RealtimeAddressingTest {
 
                 @Override
                 public void close() {
-                    // nothing to release
+                    open = false;
                 }
 
                 @Override
                 public boolean isOpen() {
-                    return true;
+                    return open;
                 }
             };
         });
+        assertEquals(1, sent.size(), "nothing may follow the setup before the service accepts it: " + sent);
+        events.accept(new RealtimeProtocol.Event.Ready());
+        assertEquals(2, sent.size(), "and then what waited is sent");
         sent.clear();
     }
 
@@ -177,9 +181,217 @@ class RealtimeAddressingTest {
         assertTrue(asked.isEmpty(), "the window reopened: " + asked);
     }
 
+    @Test
+    void somebodyElseRightAfterAnAnswerIsNotAssumedToBeTalkingToTheBot() {
+        hears("Chris, tu dors ?");
+        botFinishesAnswering();
+        sent.clear();
+
+        now.addAndGet(2_000);
+        verdict = false;
+        hears("u2", "t'as vu le match hier ?");
+
+        assertEquals(List.of("t'as vu le match hier ?"), asked, "recent, but not from whoever was answered");
+        assertFalse(answered());
+    }
+
+    @Test
+    void onceSomebodyElseHasSpokenTheFirstPersonIsNoLongerAssumedEither() {
+        // A room: what they say next may well be for the other person.
+        hears("Chris, tu dors ?");
+        botFinishesAnswering();
+        verdict = false;
+        hears("u2", "laisse-le tranquille");
+        sent.clear();
+        asked.clear();
+
+        hears(", oui t'as raison");
+
+        assertEquals(1, asked.size(), "judged rather than assumed");
+        assertFalse(answered());
+    }
+
+    @Test
+    void peopleTalkingToEachOtherDoNotKeepTheSessionAlive() {
+        hears("Chris, tu dors ?");
+        botFinishesAnswering();
+        long before = conversation.lastActivityMs();
+
+        verdict = false;
+        hears("u2", "on mange quoi ce soir ?");
+
+        assertEquals(before, conversation.lastActivityMs(),
+                "or the idle window never elapses in a channel where people talk");
+    }
+
+    @Test
+    void theSessionEndsSoonerWhenTheRoomHasMovedOn() {
+        conversation.endingWhenTheRoomMovesOn(8_000);
+        hears("Chris, tu dors ?");
+        botFinishesAnswering();
+        verdict = false;
+
+        hears("u2", "on mange quoi ce soir ?");
+        assertTrue(conversation.isOpen(), "too soon after the answer to give up on a follow-up");
+
+        now.addAndGet(8_000);
+        hears("u2", " des pates ?");
+        assertFalse(conversation.isOpen(), "people are talking, and not to the bot");
+    }
+
+    @Test
+    void silenceAloneDoesNotEndTheSessionEarly() {
+        conversation.endingWhenTheRoomMovesOn(8_000);
+        hears("Chris, tu dors ?");
+        botFinishesAnswering();
+
+        now.addAndGet(20_000);
+        conversation.tick();
+
+        assertTrue(conversation.isOpen(), "somebody may be thinking, and silence is not billed");
+    }
+
+    @Test
+    void aSessionNobodyWouldReopenIsNeverEndedByTheRoom() {
+        hears("Chris, tu dors ?");
+        botFinishesAnswering();
+        verdict = false;
+        now.addAndGet(60_000);
+
+        hears("u2", "on mange quoi ce soir ?");
+
+        assertTrue(conversation.isOpen());
+    }
+
+    @Test
+    void aSentenceForTheBotIsSentAsItsRecording() {
+        conversation.offer(turn("u1", "Chris, tu dors ?"), audio());
+
+        assertTrue(sent.stream().anyMatch(frame -> frame.contains("activityStart")), sent.toString());
+        assertTrue(sent.stream().anyMatch(frame -> frame.contains("\"audio\"")), "the voice, not only the words");
+        assertTrue(answered());
+        assertTrue(remembered.isEmpty(), "whoever transcribed it has already remembered it");
+    }
+
+    /** MEASURED, 2026-12-20: the service gives the words only once it answers, and the bot waited for them. */
+    @Test
+    void aFollowUpIsAnsweredWithoutWaitingForTheServicesOwnTranscription() {
+        conversation.offer(turn("u1", "Chris, tu m'entends ?"), audio());
+        botFinishesAnswering();
+        sent.clear();
+
+        now.addAndGet(5_000);
+        conversation.offer(turn("u1", "passe a la suivante"), audio());
+
+        assertTrue(answered());
+        assertTrue(asked.isEmpty(), asked.toString());
+    }
+
+    @Test
+    void nothingPeopleSayToEachOtherIsSent() {
+        conversation.offer(turn("u1", "Chris, tu dors ?"), audio());
+        botFinishesAnswering();
+        sent.clear();
+        verdict = false;
+
+        conversation.offer(turn("u2", "on mange quoi ce soir ?"), audio());
+
+        assertEquals(List.of("on mange quoi ce soir ?"), asked);
+        assertTrue(sent.isEmpty(), "not even their voice: " + sent);
+    }
+
+    @Test
+    void everyOfferedSentenceIsJudgedEvenTheSameWordsTwice() {
+        verdict = false;
+        conversation.offer(turn("u2", "attends"), audio());
+        conversation.offer(turn("u2", "attends"), audio());
+
+        assertEquals(2, asked.size(), "each is a sentence of its own, not the same one heard again");
+    }
+
+    @Test
+    void theWakingQuestionIsSentAsItsRecordingToo() {
+        conversation.ask(turn("u1", "Chris tu dors"), audio(), List.of());
+
+        assertTrue(answered());
+        assertFalse(sent.stream().anyMatch(frame -> frame.contains("tu dors")), "the voice is enough: " + sent);
+    }
+
+    @Test
+    void whatPeopleSaidMeanwhileComesWithTheNextSentenceForTheBot() {
+        conversation.offer(turn("u1", "Chris, tu dors ?"), audio());
+        botFinishesAnswering();
+        verdict = false;
+        conversation.offer(turn("u2", "on mange des pates ?"), audio());
+        sent.clear();
+
+        conversation.offer(turn("u1", "Chris, t'en penses quoi ?"), audio());
+
+        String said = String.join("", sent);
+        assertTrue(said.contains("on mange des pates ?"), "or it cannot know what it is asked about: " + said);
+        assertTrue(said.contains("u1") && said.contains("says this to you"), "whose voice this is: " + said);
+
+        botFinishesAnswering();
+        sent.clear();
+        conversation.offer(turn("u1", "Chris, et toi ?"), audio());
+        assertFalse(String.join("", sent).contains("pates"), "told once");
+    }
+
+    @Test
+    void howThingsAreComesWithEverySentenceForTheBot() {
+        conversation.knowing(() -> List.of("Music: playing X"));
+
+        conversation.offer(turn("u1", "Chris, enleve ca"), audio());
+
+        assertTrue(String.join("", sent).contains("Music: playing X"), sent.toString());
+    }
+
+    @Test
+    void somebodyElseWaitsForTheAnswerInProgressInsteadOfCuttingIt() {
+        conversation.offer(turn("u1", "Chris, raconte une histoire"), audio());
+        sent.clear();
+
+        conversation.offer(turn("u2", "Chris, quelle heure est-il ?"), audio());
+        assertFalse(answered(), "sending it now would cost the first person their answer");
+
+        botFinishesAnswering();
+        assertTrue(answered());
+        assertTrue(String.join("", sent).contains("u2"), sent.toString());
+    }
+
+    @Test
+    void theSamePersonMayCorrectThemselvesAtOnce() {
+        conversation.offer(turn("u1", "Chris, mets du rock"), audio());
+        sent.clear();
+
+        conversation.offer(turn("u1", "non, du jazz"), audio());
+
+        assertTrue(answered());
+    }
+
+    @Test
+    void anAnswerThatNeverComesDoesNotBlockTheOthersForEver() {
+        conversation.offer(turn("u1", "Chris, raconte une histoire"), audio());
+        conversation.offer(turn("u2", "Chris, quelle heure est-il ?"), audio());
+        sent.clear();
+
+        now.addAndGet(11_000);
+        conversation.tick();
+
+        assertTrue(answered());
+    }
+
+    private Turn turn(String userId, String text) {
+        return new Turn(now.get(), userId, userId, "g1", "My Server", "c1", "General", text);
+    }
+
     /** One whole utterance heard, then silence long enough for the turn to be judged. */
     private void hears(String text) {
-        conversation.hear("u1", "Totor", audio());
+        hears("u1", text);
+    }
+
+    private void hears(String userId, String text) {
+        conversation.hear(userId, "Totor", audio());
         events.accept(new RealtimeProtocol.Event.HeardDelta(text));
         silenceFalls();
     }

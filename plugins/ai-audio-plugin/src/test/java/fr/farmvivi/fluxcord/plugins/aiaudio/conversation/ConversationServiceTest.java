@@ -263,7 +263,7 @@ class ConversationServiceTest {
         List<ChatModel.Message> messages = asked.get();
         assertNotNull(messages);
         assertEquals(ChatModel.Role.SYSTEM, messages.get(0).role());
-        assertTrue(messages.get(0).content().contains("Fluxcord"));
+        assertTrue(messages.get(0).content().contains("You are the assistant"));
         assertTrue(messages.get(messages.size() - 1).content().contains("dis quelque chose"));
     }
 

@@ -25,15 +25,14 @@ class HangUpToolsTest {
     }
 
     @Test
-    void itSaysWhatStayingOpenCostsAndWhatEndingDoesNot() {
-        // Not a style check. A model given only a rule about when it may hang up either never hangs up or
-        // hangs up mid-request; what makes it act correctly is knowing the connection is billed and that
-        // ending loses nothing.
+    void itIsForAGoodbyeAndNotForBeingDone() {
+        // MEASURED, 2026-12-19: told to hang up once it was done, the model did so right after "yes, I can
+        // hear you", and the request that followed was ignored.
         String description = tools.declarations().get(0).description().toLowerCase(java.util.Locale.ROOT);
 
-        assertTrue(description.contains("costs money"), "why to call it");
+        assertTrue(description.contains("said goodbye"), "when to call it");
         assertTrue(description.contains("voice channel"), "that it is not leaving");
-        assertTrue(description.contains("still asking"), "when not to call it");
+        assertTrue(description.contains("never call it only because you have answered"), "when not to call it");
     }
 
     @Test

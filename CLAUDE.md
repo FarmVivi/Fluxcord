@@ -34,6 +34,7 @@ Skills are this project's "experts". Each `SKILL.md` is the owner of one system 
 | `fluxcord-storage` | reference | data/binary storage, backends, fallback |
 | `fluxcord-i18n` | reference | lang files, namespaces, lookup cascade |
 | `fluxcord-audio` | reference | AudioService/pipeline, DAVE, music plugin |
+| `fluxcord-ai-voice` | reference | the voice agent (ai-audio-plugin): needs and decisions, prompt, memory, Gemini Live |
 | `fluxcord-boot` | reference | Fluxcord.main, config, JDA connection, permissions, health, Docker |
 
 Reference skills auto-load through their `paths:` when you edit matching files; you can also invoke them explicitly. **The improvement loop** (in every skill, protocol in `/skill-maintenance`): after using a skill, (1) fix any statement the code contradicted, (2) append dated learnings a future session would need, (3) delete what is resolved or stale, (4) keep it short. Create a new skill (`.claude/skills/<name>/SKILL.md`) when a system or recurring workflow has no owner; don't duplicate CLAUDE.md in skills — CLAUDE.md is the map, skills hold the depth.

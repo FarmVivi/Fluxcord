@@ -17,9 +17,7 @@ import java.util.Map;
 /**
  * Google's Live API dialect ({@code BidiGenerateContent}).
  *
- * <p>Here because it is roughly an order of magnitude cheaper per minute of conversation than the OpenAI
- * Realtime API, which for a bot sitting in a voice channel is the difference between a toy and something you
- * leave switched on. It is a genuinely different protocol, not a variant: there is no {@code "type"} field,
+ * <p>It is a genuinely different protocol from the OpenAI Realtime API, not a variant: there is no {@code "type"} field,
  * and what happened is told by <em>which top-level key the frame has</em>.
  *
  * <p>Four differences cost real work and are worth naming, because each one is a way this could silently
@@ -106,6 +104,10 @@ public final class GeminiRealtime implements RealtimeProtocol {
             voiceConfig.add("prebuiltVoiceConfig", prebuilt);
             JsonObject speechConfig = new JsonObject();
             speechConfig.add("voiceConfig", voiceConfig);
+            if (!config.language().isEmpty() && !isFirstGeneration()) {
+                // Without it a prebuilt voice is conditioned for en-US, whatever the prompt says.
+                speechConfig.addProperty("languageCode", config.language());
+            }
             generationConfig.add("speechConfig", speechConfig);
         }
 
@@ -116,11 +118,11 @@ public final class GeminiRealtime implements RealtimeProtocol {
             setup.add("systemInstruction", textContent(instructions));
         }
         if (tools != null && !tools.isEmpty()) {
-            setup.add("tools", wireTools(tools));
+            setup.add("tools", wireTools(tools, !isFirstGeneration()));
         }
         // Not optional for this plugin: the memory keeps words, and a session that only exchanged audio
         // would leave nothing behind for the next conversation to remember.
-        setup.add("inputAudioTranscription", new JsonObject());
+        setup.add("inputAudioTranscription", inputTranscription(config));
         setup.add("outputAudioTranscription", new JsonObject());
         setup.add("realtimeInputConfig", realtimeInput(config.serviceDecidesTurns()));
 
@@ -150,6 +152,39 @@ public final class GeminiRealtime implements RealtimeProtocol {
         return realtimeInput;
     }
 
+    /**
+     * How what people say is written down, with the words the transcriber could not guess.
+     *
+     * <p>MEASURED, 2026-12-19, on {@code gemini-live-1} with a synthetic French voice: "Chris" was never
+     * written correctly without the vocabulary (0 of 16) and 12 times out of 16 with it. That text is what
+     * decides whether the bot was named, so a misspelt name is an ignored question.
+     */
+    private JsonObject inputTranscription(SessionConfig config) {
+        JsonObject transcription = new JsonObject();
+        if (isFirstGeneration()) {
+            return transcription;
+        }
+        if (!config.language().isEmpty()) {
+            JsonArray languages = new JsonArray();
+            languages.add(config.language());
+            transcription.add("languageCodes", languages);
+        }
+        if (!config.vocabulary().isEmpty()) {
+            JsonArray vocabulary = new JsonArray();
+            config.vocabulary().forEach(vocabulary::add);
+            transcription.add("customVocabulary", vocabulary);
+        }
+        return transcription;
+    }
+
+    /**
+     * Whether this is a 2.5 model, which picks the language by itself, refuses to be told one and already
+     * waits for its tools. It keeps the setup frame it was measured with.
+     */
+    private boolean isFirstGeneration() {
+        return model.startsWith("models/gemini-2.5");
+    }
+
     /** A {@code Content} holding one piece of text, the shape this API uses everywhere. */
     private static JsonObject textContent(String text) {
         JsonObject part = new JsonObject();
@@ -161,14 +196,23 @@ public final class GeminiRealtime implements RealtimeProtocol {
         return content;
     }
 
-    /** One {@code Tool} carrying every function, rather than one entry per function. */
-    private static JsonArray wireTools(List<ChatModel.Tool> tools) {
+    /**
+     * One {@code Tool} carrying every function, rather than one entry per function.
+     *
+     * @param blocking whether to ask the model to wait for each result. Newer models do not by default, and
+     *                 talk before knowing what happened: MEASURED, 2026-12-19, {@code gemini-4-live} said the
+     *                 same sentence twice in 14 sessions of 20 without it and in none with it
+     */
+    private static JsonArray wireTools(List<ChatModel.Tool> tools, boolean blocking) {
         JsonArray declarations = new JsonArray();
         for (ChatModel.Tool tool : tools) {
             JsonObject entry = new JsonObject();
             entry.addProperty("name", tool.name());
             entry.addProperty("description", tool.description());
             entry.add("parameters", JsonSchema.of(tool));
+            if (blocking) {
+                entry.addProperty("behavior", "BLOCKING");
+            }
             declarations.add(entry);
         }
         JsonObject group = new JsonObject();
@@ -180,18 +224,47 @@ public final class GeminiRealtime implements RealtimeProtocol {
 
     @Override
     public String appendAudio(PcmAudio audio) {
+        JsonObject realtimeInput = new JsonObject();
+        realtimeInput.add("audio", blob(audio));
+        JsonObject frame = new JsonObject();
+        frame.add("realtimeInput", realtimeInput);
+        return frame.toString();
+    }
+
+    private static JsonObject blob(PcmAudio audio) {
         PcmAudio wire = audio.sampleRate() == INPUT_SAMPLE_RATE && audio.channels() == CHANNELS
                 ? audio
                 : audio.resample(INPUT_SAMPLE_RATE, CHANNELS);
         JsonObject blob = new JsonObject();
         blob.addProperty("data", Base64.getEncoder().encodeToString(wire.samples()));
         blob.addProperty("mimeType", "audio/pcm;rate=" + INPUT_SAMPLE_RATE);
+        return blob;
+    }
 
-        JsonObject realtimeInput = new JsonObject();
-        realtimeInput.add("audio", blob);
-        JsonObject frame = new JsonObject();
-        frame.add("realtimeInput", realtimeInput);
-        return frame.toString();
+    /**
+     * The recording as one piece of content, and not streamed faster than it was spoken.
+     *
+     * <p>MEASURED, 2026-12-20, on {@code gemini-live-1}: first reaction 0.3 to 0.6 s after sending, for 3 s of
+     * speech as for 10 s, where the stream took 1.3 to 3 s and once in a conversation was never answered at
+     * all. The 2.5 models are not known to accept audio there, so they keep the stream.
+     */
+    @Override
+    public List<String> spokenTurn(String context, PcmAudio audio) {
+        if (isFirstGeneration()) {
+            return RealtimeProtocol.super.spokenTurn(context, audio);
+        }
+        // One message and not two: each of them interrupts whatever the model is doing.
+        JsonObject turn = textContent(context);
+        JsonObject part = new JsonObject();
+        part.add(INLINE_DATA, blob(audio));
+        turn.getAsJsonArray(PARTS).add(part);
+        return List.of(clientContent(turn, true));
+    }
+
+    /** @return true: "Clients should wait for a BidiGenerateContentSetupComplete message", says the reference */
+    @Override
+    public boolean waitsForSetup() {
+        return true;
     }
 
     /**
@@ -261,7 +334,10 @@ public final class GeminiRealtime implements RealtimeProtocol {
     }
 
     private static String clientContent(String text, boolean turnComplete) {
-        JsonObject turn = textContent(text);
+        return clientContent(textContent(text), turnComplete);
+    }
+
+    private static String clientContent(JsonObject turn, boolean turnComplete) {
         turn.addProperty("role", "user");
         JsonArray turns = new JsonArray();
         turns.add(turn);
@@ -343,8 +419,18 @@ public final class GeminiRealtime implements RealtimeProtocol {
         if (json.has(ERROR)) {
             return List.of(new Event.Failure(errorMessage(json)));
         }
+        if (json.has("usageMetadata") && json.get("usageMetadata").isJsonObject()) {
+            // Comes alone or along with what it is about, so it is taken out and the rest read as usual.
+            Event usage = usage(json.remove("usageMetadata").getAsJsonObject());
+            if (json.isEmpty()) {
+                return List.of(usage);
+            }
+            List<Event> events = new ArrayList<>(parseAll(json.toString()));
+            events.add(usage);
+            return List.copyOf(events);
+        }
         if (json.has("setupComplete")) {
-            return List.of(new Event.Ignored("setupComplete"));
+            return List.of(new Event.Ready());
         }
         if (json.has(GO_AWAY)) {
             // MEASURED limit: an audio-only session lasts about fifteen minutes, and this arrives first.
@@ -362,6 +448,35 @@ public final class GeminiRealtime implements RealtimeProtocol {
             return serverContent(json.getAsJsonObject(SERVER_CONTENT));
         }
         return List.of(new Event.Ignored(json.keySet().stream().findFirst().orElse("<unknown>")));
+    }
+
+    private static Event usage(JsonObject usage) {
+        long audioIn = tokens(usage, "promptTokensDetails", "AUDIO");
+        long audioOut = tokens(usage, "responseTokensDetails", "AUDIO");
+        return new Event.Usage(Math.max(0, number(usage, "promptTokenCount") - audioIn), audioIn,
+                number(usage, "cachedContentTokenCount"),
+                Math.max(0, number(usage, "responseTokenCount") - audioOut) + number(usage, "thoughtsTokenCount"),
+                audioOut);
+    }
+
+    private static long tokens(JsonObject usage, String member, String modality) {
+        long total = 0;
+        if (usage.has(member) && usage.get(member).isJsonArray()) {
+            for (JsonElement element : usage.getAsJsonArray(member)) {
+                if (element.isJsonObject() && modality.equals(string(element.getAsJsonObject(), "modality"))) {
+                    total += number(element.getAsJsonObject(), "tokenCount");
+                }
+            }
+        }
+        return total;
+    }
+
+    private static long number(JsonObject json, String member) {
+        try {
+            return json.has(member) ? json.get(member).getAsLong() : 0;
+        } catch (RuntimeException e) {
+            return 0;
+        }
     }
 
     /**

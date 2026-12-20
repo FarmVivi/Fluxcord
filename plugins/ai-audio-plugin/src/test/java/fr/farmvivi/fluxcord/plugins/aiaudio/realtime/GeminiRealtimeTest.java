@@ -97,6 +97,40 @@ class GeminiRealtimeTest {
     }
 
     @Test
+    void theLanguageAndTheVocabularyTravelInTheSetupFrame() {
+        JsonObject setup = frame(gemini.session(new RealtimeProtocol.SessionConfig(
+                "x", "Puck", List.of(A_TOOL), false, List.of("Chris"), "fr-FR"))).getAsJsonObject("setup");
+
+        assertEquals("fr-FR", setup.getAsJsonObject("generationConfig").getAsJsonObject("speechConfig")
+                .get("languageCode").getAsString());
+        JsonObject transcription = setup.getAsJsonObject("inputAudioTranscription");
+        assertEquals("fr-FR", transcription.getAsJsonArray("languageCodes").get(0).getAsString());
+        assertEquals("Chris", transcription.getAsJsonArray("customVocabulary").get(0).getAsString());
+        assertEquals("BLOCKING", setup.getAsJsonArray("tools").get(0).getAsJsonObject()
+                .getAsJsonArray("functionDeclarations").get(0).getAsJsonObject().get("behavior").getAsString());
+    }
+
+    @Test
+    void nothingIsSaidAboutALanguageOrAVocabularyThatIsNotKnown() {
+        JsonObject setup = frame(gemini.session("x", "Puck", List.of())).getAsJsonObject("setup");
+
+        assertFalse(setup.getAsJsonObject("generationConfig").getAsJsonObject("speechConfig").has("languageCode"));
+        assertTrue(setup.getAsJsonObject("inputAudioTranscription").isEmpty());
+    }
+
+    @Test
+    void aFirstGenerationModelKeepsTheFrameItWasMeasuredWith() {
+        // The 2.5 models choose the language themselves and do not accept being told one.
+        String sent = new GeminiRealtime("gemini-2.5-flash-native-audio-latest")
+                .session(new RealtimeProtocol.SessionConfig(
+                        "x", "Puck", List.of(A_TOOL), false, List.of("Chris"), "fr-FR"));
+
+        assertFalse(sent.contains("languageCode"), sent);
+        assertFalse(sent.contains("customVocabulary"), sent);
+        assertFalse(sent.contains("behavior"), sent);
+    }
+
+    @Test
     void noVoiceMeansNoSpeechConfigRatherThanAnEmptyOne() {
         JsonObject config = frame(gemini.session("x", "  ", List.of()))
                 .getAsJsonObject("setup").getAsJsonObject("generationConfig");
@@ -130,6 +164,20 @@ class GeminiRealtimeTest {
                 .getAsJsonObject("realtimeInput").getAsJsonObject("audio").get("data").getAsString());
 
         assertEquals(320, sent.length);
+    }
+
+    @Test
+    void aRecordedSentenceIsOnePieceOfContentThatAsksForItsAnswer() {
+        List<String> frames = gemini.spokenTurn("who", new PcmAudio(new byte[320], GeminiRealtime.INPUT_SAMPLE_RATE, 1));
+
+        assertEquals(1, frames.size());
+        JsonObject content = frame(frames.get(0)).getAsJsonObject("clientContent");
+        assertTrue(content.get("turnComplete").getAsBoolean());
+        JsonObject turn = content.getAsJsonArray("turns").get(0).getAsJsonObject();
+        assertEquals("user", turn.get("role").getAsString());
+        assertEquals("who", turn.getAsJsonArray("parts").get(0).getAsJsonObject().get("text").getAsString());
+        assertEquals("audio/pcm;rate=16000", turn.getAsJsonArray("parts").get(1).getAsJsonObject()
+                .getAsJsonObject("inlineData").get("mimeType").getAsString());
     }
 
     @Test
@@ -345,7 +393,7 @@ class GeminiRealtimeTest {
 
     @Test
     void theHandshakeBeingCompleteIsNotSomethingToActOn() {
-        assertInstanceOf(RealtimeProtocol.Event.Ignored.class, gemini.parse("{\"setupComplete\":{}}"));
+        assertInstanceOf(RealtimeProtocol.Event.Ready.class, gemini.parse("{\"setupComplete\":{}}"));
     }
 
     @Test
@@ -397,5 +445,18 @@ class GeminiRealtimeTest {
         assertEquals(GeminiRealtime.OUTPUT_SAMPLE_RATE,
                 GeminiRealtime.rateOf("audio/pcm;rate=", GeminiRealtime.OUTPUT_SAMPLE_RATE));
         assertEquals(8_000, GeminiRealtime.rateOf("audio/pcm;rate=8000;channels=1", 24_000));
+    }
+
+    @Test
+    void whatAnAnswerCostIsReadAlongsideWhatItSays() {
+        List<RealtimeProtocol.Event> events = gemini.parseAll("{\"serverContent\":{\"turnComplete\":true},"
+                + "\"usageMetadata\":{\"promptTokenCount\":1168,\"cachedContentTokenCount\":900,"
+                + "\"responseTokenCount\":105,\"thoughtsTokenCount\":20,"
+                + "\"promptTokensDetails\":[{\"modality\":\"TEXT\",\"tokenCount\":1136},"
+                + "{\"modality\":\"AUDIO\",\"tokenCount\":32}],"
+                + "\"responseTokensDetails\":[{\"modality\":\"AUDIO\",\"tokenCount\":105}]}}");
+
+        assertEquals(List.of(new RealtimeProtocol.Event.ResponseDone(),
+                new RealtimeProtocol.Event.Usage(1136, 32, 900, 20, 105)), events);
     }
 }

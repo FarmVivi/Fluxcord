@@ -42,8 +42,8 @@ import java.util.Optional;
  */
 public class AiCommandContext implements CommandContext {
 
-    /** How much of one reply is kept. A spoken answer cannot carry a queue of forty tracks. */
-    static final int MAX_REPLY_LENGTH = 500;
+    /** How much of one reply is kept, so that a runaway one cannot fill the context. Far above a full list. */
+    static final int MAX_REPLY_LENGTH = 4_000;
 
     private final Command command;
     private final Member member;
@@ -71,8 +71,35 @@ public class AiCommandContext implements CommandContext {
     }
 
     /** @return everything the command said, in order; empty when it answered nothing */
-    public List<String> replies() {
+    public synchronized List<String> replies() {
         return List.copyOf(replies);
+    }
+
+    /**
+     * Waits for the answer of a command that said it would answer later.
+     *
+     * <p>"/play" looks the track up in the background, so the model was told that nothing was said. MEASURED,
+     * 2026-12-20: asked for the separate tracks of a soundtrack, it queued one long video, could not see that
+     * and announced the soundtrack was on its way.
+     *
+     * <p>Blocks, so only from a thread that may wait on a network. Returns at once when nothing was deferred or
+     * something was already said.
+     *
+     * @param timeoutMs how long to wait at most
+     */
+    public synchronized void awaitDeferredReply(long timeoutMs) {
+        long deadline = System.nanoTime() + timeoutMs * 1_000_000;
+        try {
+            while (deferred && replies.isEmpty()) {
+                long left = (deadline - System.nanoTime()) / 1_000_000;
+                if (left <= 0) {
+                    return;
+                }
+                wait(left);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**
@@ -199,23 +226,23 @@ public class AiCommandContext implements CommandContext {
     }
 
     @Override
-    public void deferReply() {
+    public synchronized void deferReply() {
         deferred = true;
     }
 
     @Override
-    public void deferReply(boolean ephemeral) {
+    public synchronized void deferReply(boolean ephemeral) {
         this.deferred = true;
         this.ephemeral = ephemeral;
     }
 
     @Override
-    public boolean isDeferred() {
+    public synchronized boolean isDeferred() {
         return deferred;
     }
 
     @Override
-    public boolean hasReplied() {
+    public synchronized boolean hasReplied() {
         return !replies.isEmpty();
     }
 
@@ -234,7 +261,7 @@ public class AiCommandContext implements CommandContext {
         return member.getJDA();
     }
 
-    private void capture(String message) {
+    private synchronized void capture(String message) {
         if (message == null || message.isBlank()) {
             return;
         }
@@ -245,6 +272,7 @@ public class AiCommandContext implements CommandContext {
         replies.add(trimmed.length() > MAX_REPLY_LENGTH
                 ? trimmed.substring(0, MAX_REPLY_LENGTH) + " (cut short; there is more)"
                 : trimmed);
+        notifyAll();
     }
 
     /**

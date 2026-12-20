@@ -206,7 +206,7 @@ public class SpeechRecognitionService {
      */
     private java.util.List<String> vocabulary(Guild guild, AiSettings.TranscriptionSettings transcription) {
         java.util.List<String> words = new java.util.ArrayList<>(transcription.vocabulary());
-        for (String name : plugin.botNames(guild)) {
+        for (String name : plugin.transcriberNames(guild)) {
             if (!words.contains(name)) {
                 words.add(name);
             }
@@ -247,6 +247,12 @@ public class SpeechRecognitionService {
                     // speech, the audio is the suspect and not the model.
                     logger.debug("Nothing transcribed from {} spoken by {} in guild {}",
                             segment.audio(), segment.userId(), guild.getId());
+                    return;
+                }
+                if (fr.farmvivi.fluxcord.plugins.aiaudio.conversation.Address.echoesTheNames(text,
+                        plugin.transcriberNames(guild))) {
+                    // Before it is remembered: the next session would be told somebody kept calling the bot.
+                    logger.debug("Only the names the transcriber was given, so nobody said it: {}", text.trim());
                     return;
                 }
                 publish(guild, session, segment.userId(), text.trim(), segment.audio());

@@ -271,4 +271,40 @@ class AIAudioPluginTest {
     /** What a command declared to the core, as observed by replaying its registration. */
     private record RecordedCommand(String name, String permission, List<String> options) {
     }
+
+    @Test
+    void thePersonaNameNoLongerWakesABotTheServerKnowsUnderAnotherName() {
+        java.util.List<String> renamed = java.util.List.of("Fluxcord", "Marvin");
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of("Marvin"),
+                AIAudioPlugin.namesThatWake("Fluxcord", renamed));
+
+        java.util.List<String> longer = java.util.List.of("Fluxcord Bot", "Fluxcord");
+        org.junit.jupiter.api.Assertions.assertEquals(longer, AIAudioPlugin.namesThatWake("Fluxcord", longer),
+                "a part of the name people see is how they shorten it");
+
+        java.util.List<String> alone = java.util.List.of("Fluxcord");
+        org.junit.jupiter.api.Assertions.assertEquals(alone, AIAudioPlugin.namesThatWake("Fluxcord", alone),
+                "with no other name it is the only one there is");
+    }
+
+    @Test
+    void leavingTheChannelStopsTalkingAndListening() {
+        AIAudioPlugin plugin = org.mockito.Mockito.mock(AIAudioPlugin.class);
+        var guild = org.mockito.Mockito.mock(net.dv8tion.jda.api.entities.Guild.class);
+        var gate = org.mockito.Mockito.mock(fr.farmvivi.fluxcord.plugins.aiaudio.conversation.WakeGate.class);
+        var speech = org.mockito.Mockito.mock(SpeechRecognitionService.class);
+        var conversation = org.mockito.Mockito.mock(
+                fr.farmvivi.fluxcord.plugins.aiaudio.conversation.ConversationService.class);
+        org.mockito.Mockito.when(plugin.getWakeGate()).thenReturn(gate);
+        org.mockito.Mockito.when(plugin.getSpeechRecognition()).thenReturn(speech);
+        org.mockito.Mockito.when(plugin.getConversation()).thenReturn(conversation);
+
+        new VoiceLeaveListener(plugin).onConnectionClosing(
+                new fr.farmvivi.fluxcord.api.audio.events.AudioConnectionClosingEvent(guild));
+
+        var order = org.mockito.Mockito.inOrder(gate, conversation, speech);
+        order.verify(gate).disengage(org.mockito.ArgumentMatchers.same(guild), org.mockito.ArgumentMatchers.anyString());
+        order.verify(conversation).stop(guild);
+        order.verify(speech).stop(guild);
+    }
 }

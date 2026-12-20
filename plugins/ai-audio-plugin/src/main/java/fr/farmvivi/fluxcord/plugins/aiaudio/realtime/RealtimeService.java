@@ -254,7 +254,10 @@ public class RealtimeService {
                 // dropped, here a 20 ms packet is held back from a stream billed by the second, which is
                 // why the gate holds and pre-rolls instead of comparing.
                 .gatedBy(new fr.farmvivi.fluxcord.plugins.aiaudio.transcription.VoiceGate(
-                        settings.transcription().minLoudnessDbfs()));
+                        settings.transcription().minLoudnessDbfs()))
+                // Without the handler, the wake gate owns this session and opens another on the bot's name.
+                .endingWhenTheRoomMovesOn(registerHandler ? 0 : MOVED_ON_MS)
+                .knowing(() -> states(guild));
         self.set(conversation);
 
         String instructions = ConversationPrompt.systemMessageFor(snapshot, now);
@@ -287,12 +290,43 @@ public class RealtimeService {
             }
         }
         if (registerHandler) {
+            if (!realtime.serviceDecidesTurns() && dialect(realtime).answersOnTurnEnd()) {
+                logger.warn("This service gives the words of a sentence only once it answers it, so the bot"
+                        + " cannot tell whether it is being spoken to: set conversation.realtime.wake_locally"
+                        + " or service_turns to true");
+            }
             plugin.getContext().getAudioService().registerReceiveHandler(guild, plugin,
                     new RealtimeReceiver(conversation, userId -> displayName(guild, userId)));
         }
         logger.info("Realtime conversation open in guild {} ({} decides turns)", guild.getId(),
                 realtime.serviceDecidesTurns() ? "the service" : "the plugin");
         return true;
+    }
+
+    /**
+     * How long after the last exchange a sentence meant for somebody else ends the session.
+     *
+     * <p>Close to what smart speakers allow for a follow-up, which is five to eight seconds.
+     */
+    private static final long MOVED_ON_MS = 8_000;
+
+    /** How long one plugin's state may be: it is sent again with every request. */
+    private static final int MAX_STATE_LENGTH = 400;
+
+    /**
+     * What the plugins say about this server right now, when the model may act on it.
+     *
+     * <p>Their words and not ours: this plugin knows nothing of what the others do.
+     */
+    private java.util.List<String> states(Guild guild) {
+        if (!plugin.getSettings().chat().commandTools() || plugin.getCommands() == null) {
+            return java.util.List.of();
+        }
+        return plugin.getCommands().getCommandService().getStates(guild).entrySet().stream().map(state -> {
+            String line = state.getValue().replaceAll("\\s+", " ").strip();
+            return state.getKey() + ": "
+                    + (line.length() > MAX_STATE_LENGTH ? line.substring(0, MAX_STATE_LENGTH) + "..." : line);
+        }).toList();
     }
 
     /** Short enough to feel immediate, cheap enough to run forever; the same figure the segmenter uses. */
@@ -320,17 +354,50 @@ public class RealtimeService {
     }
 
     /**
+     * Whether the local transcriber keeps listening while a session is open, and only what is meant for the
+     * bot is sent.
+     *
+     * <p>Needed by a service that answers as soon as a turn ends. MEASURED, 2026-12-20, on five Google models:
+     * the words of a turn arrive once it is closed, and closing it is asking for the answer, so waiting for
+     * the words to decide left the bot deaf after its first sentence. It is also the better arrangement: what
+     * people say to each other never leaves the operator's machine.
+     *
+     * @return true when sentences are given with {@link #offer} rather than as a stream
+     */
+    public boolean judgesLocally() {
+        AiSettings.RealtimeSettings realtime = plugin.getSettings().realtime();
+        return realtime.wakeLocally() && !realtime.serviceDecidesTurns() && dialect(realtime).answersOnTurnEnd();
+    }
+
+    /**
+     * Gives a guild's conversation a sentence the local transcriber heard, to answer if it is for the bot.
+     *
+     * @param guild the guild
+     * @param turn  what was said and by whom
+     * @param audio the recording of it
+     */
+    public void offer(Guild guild, fr.farmvivi.fluxcord.plugins.aiaudio.memory.Turn turn,
+                      fr.farmvivi.fluxcord.api.audio.PcmAudio audio) {
+        RealtimeConversation conversation = conversations.get(guild.getId());
+        if (conversation != null) {
+            conversation.offer(turn, audio);
+        }
+    }
+
+    /**
      * Hands a guild's conversation a question it could not have heard, with the turns before it.
      *
      * @param guild    the guild
      * @param question what was asked, as the local transcription wrote it
+     * @param audio    the recording of it, or null
      * @param history  what was said before, oldest first
      */
     public void ask(Guild guild, fr.farmvivi.fluxcord.plugins.aiaudio.memory.Turn question,
+                    fr.farmvivi.fluxcord.api.audio.PcmAudio audio,
                     java.util.List<fr.farmvivi.fluxcord.plugins.aiaudio.memory.Turn> history) {
         RealtimeConversation conversation = conversations.get(guild.getId());
         if (conversation != null) {
-            conversation.ask(question, history);
+            conversation.ask(question, judgesLocally() ? audio : null, history);
         }
     }
 

@@ -248,8 +248,6 @@ conversation:
     #            the key is sent as a bearer token. Voices: marin, cedar, alloy...
     #   GEMINI - Google's Live API (BidiGenerateContent). The model is named in the first frame (see
     #            "model" below), the key goes in the URL, and input audio is 16 kHz rather than 24.
-    #            Roughly an order of magnitude cheaper per minute of conversation, which for a bot that
-    #            sits in a voice channel is the difference between a demo and something left switched on.
     #            Voices: Puck, Charon, Kore, Fenrir, Aoede...
     #
     # Leaving "url" and "voice" out is the safest way to switch: each service's defaults follow this
@@ -273,9 +271,10 @@ conversation:
     # Pick a name that lists bidiGenerateContent in GET /v1beta/models: a wrong one is not a soft
     # failure, the handshake succeeds and the socket is then closed with 1008.
     #
-    # gemini-2.5-flash-native-audio-latest is the cheap one ($0.50 / $2.00 per million against
-    # $3.00 / $12.00 for gemini-3.8-live) and was measured answering, transcribing and calling a tool.
-    model: "gemini-2.5-flash-native-audio-latest"
+    # gemini-live-1 was measured on 2026-12-19 answering in half a second and calling tools; it is missing
+    # from that list but works. gemini-4-live is the fallback. Both cost $3.00 / $12.00 per million audio
+    # tokens, which is $0.005 per minute heard and $0.018 per minute spoken.
+    model: "gemini-live-1"
 
     # The provider's voice name for the spoken answer. Empty means the default for the service chosen
     # above -- "marin" for OpenAI, "Puck" for Gemini -- and the two vocabularies share no name at all,
@@ -306,28 +305,27 @@ conversation:
     # sentence it could not hear plus the last few turns, because it did not exist when they were said.
     #
     # Measured: a session hears about 10 audio input tokens per second of speech, so leaving one open in a
-    # busy channel costs roughly 0.36 $/h of speech on OpenAI's mini model and a couple of cents on
-    # Gemini's cheap one. Silence is free either way -- Discord only delivers packets while somebody is
+    # busy channel costs roughly 0.36 $/h of speech heard on OpenAI's mini model. Google bills 25 tokens
+    # per second, so 0.30 $/h heard, and 1.08 $/h for what the bot says. Silence is free either way -- Discord only delivers packets while somebody is
     # actually talking.
     #
     # OFF means the session is opened by /converse start and hears everything until /converse stop. Lower
     # latency on the first word of each exchange, and you pay for every second anybody speaks.
     wake_locally: true
 
-    # How long the hosted session stays open after the last thing said or answered. Short enough that a
-    # conversation moving on stops costing, long enough that a follow-up needs no name again.
+    # How long the hosted session stays open after the last thing said to the bot or by it. People talking to
+    # each other do not extend it: once such a sentence is heard, eight seconds after the last exchange are
+    # enough to hang up. So this is how long it waits in silence, which is not billed.
     engage_window_seconds: 30
 
-    # Inside an open session, how long after the last exchange a sentence still counts as part of it -
-    # answered with no name in it and without asking anybody. Shorter than engage_window_seconds on
-    # purpose: that one decides how long we keep paying to listen, this one decides how long "the next
-    # thing said" is obviously still ours. Between the two is the grey zone, and that is the only place
-    # the local classifier is asked, so a longer value buys fewer questions and more interruptions.
+    # Inside an open session, how long after the last exchange the person the bot answered can go on with no
+    # name and without asking anybody. Shorter than engage_window_seconds on purpose: that one decides how
+    # long we keep listening, this one how long "the next thing they say" is obviously still ours. After it,
+    # or as soon as somebody else has spoken, the local classifier decides, sentence by sentence.
     #
-    # Measured: twelve seconds was too short. "tu m'as menti, fais la commande", said thirteen seconds
-    # after the bot had answered, fell outside by one second and the classifier then got it wrong - an
-    # obvious follow-up missed twice over. Twenty sits comfortably inside the thirty-second window.
-    follow_up_seconds: 20
+    # Eight seconds is what Google's and Amazon's own assistants allow. With twenty, the bot answered
+    # sentences meant for somebody else in the room.
+    follow_up_seconds: 8
 
 # Letting the model look something up on the web, as a tool call, so it can answer what it does not know
 # instead of answering last year's facts confidently.

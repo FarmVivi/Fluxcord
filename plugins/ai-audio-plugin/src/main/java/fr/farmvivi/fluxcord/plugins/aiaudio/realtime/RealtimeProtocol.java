@@ -76,13 +76,21 @@ public interface RealtimeProtocol {
      *                            answer — which is what a channel with eight people in it needs
      * @param vocabulary          words the input transcriber cannot be expected to guess, the bot's own
      *                            names among them
+     * @param language            the BCP 47 tag of the language being spoken, empty when unknown
      */
     record SessionConfig(String instructions, String voice, List<ChatModel.Tool> tools,
-                         boolean serviceDecidesTurns, List<String> vocabulary) {
+                         boolean serviceDecidesTurns, List<String> vocabulary, String language) {
 
         public SessionConfig {
             tools = tools == null ? List.of() : List.copyOf(tools);
             vocabulary = vocabulary == null ? List.of() : List.copyOf(vocabulary);
+            language = language == null ? "" : language.strip();
+        }
+
+        /** A session that says nothing about the language. */
+        public SessionConfig(String instructions, String voice, List<ChatModel.Tool> tools,
+                             boolean serviceDecidesTurns, List<String> vocabulary) {
+            this(instructions, voice, tools, serviceDecidesTurns, vocabulary, "");
         }
     }
 
@@ -115,6 +123,27 @@ public interface RealtimeProtocol {
      * @return the frame to send
      */
     String appendAudio(PcmAudio audio);
+
+    /**
+     * A whole sentence already recorded, as a turn that asks for its answer.
+     *
+     * @param context what the service has to know to understand it, starting with who is speaking; user
+     *                content, never instructions
+     * @param audio   the recording
+     * @return the frames to send, in order
+     */
+    default List<String> spokenTurn(String context, PcmAudio audio) {
+        return List.of(userText(context), beginTurn(), appendAudio(audio), commitAudio());
+    }
+
+    /**
+     * Whether nothing may follow the opening frame until the service has accepted it with {@link Event.Ready}.
+     *
+     * @return true for a service that asks for that
+     */
+    default boolean waitsForSetup() {
+        return false;
+    }
 
     /**
      * @return the frame that says the speaker has finished, for a service that does not decide by itself, or
@@ -252,6 +281,22 @@ public interface RealtimeProtocol {
 
     /** Something the service said, reduced to what this plugin acts on. */
     sealed interface Event {
+
+        /** The service has accepted the opening frame and can be sent the rest. */
+        record Ready() implements Event {
+        }
+
+        /**
+         * What one answer was billed for, in tokens.
+         *
+         * @param textIn   text read, the whole session so far included
+         * @param audioIn  audio heard, the whole session so far included
+         * @param cached   how many of those were read from the cache, at a fraction of the price
+         * @param textOut  text written, reasoning included
+         * @param audioOut audio spoken
+         */
+        record Usage(long textIn, long audioIn, long cached, long textOut, long audioOut) implements Event {
+        }
 
         /** A piece of the bot's voice, ready to play. */
         record AudioDelta(PcmAudio audio) implements Event {

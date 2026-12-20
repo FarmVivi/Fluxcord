@@ -99,7 +99,7 @@ public class WakeGate {
          * was the one question that could never run a command.
          */
         public interface AskSession {
-            void ask(Guild guild, Turn question, List<Turn> history);
+            void ask(Guild guild, Turn question, PcmAudio audio, List<Turn> history);
         }
     }
 
@@ -127,6 +127,17 @@ public class WakeGate {
      * @return true when this opened a session that was not already open
      */
     public boolean engage(Guild guild, MessageChannel output, Turn question) {
+        return engage(guild, output, question, null);
+    }
+
+    /**
+     * The same, with the recording of the sentence.
+     *
+     * @param audio what was said, which a service that listens understands better than its transcription;
+     *              null when there is none
+     * @return true when this opened a session that was not already open
+     */
+    public boolean engage(Guild guild, MessageChannel output, Turn question, PcmAudio audio) {
         if (engaged.containsKey(guild.getId())) {
             // Already listening at full price; the audio is flowing there and this sentence went with it.
             return false;
@@ -136,9 +147,9 @@ public class WakeGate {
             return false;
         }
         engaged.put(guild.getId(), guild);
-        engagement.divert().apply(guild, (userId, audio) -> engagement.hear().accept(guild, userId, audio));
+        engagement.divert().apply(guild, (userId, packet) -> engagement.hear().accept(guild, userId, packet));
         logger.info("Engaged in guild {}: the hosted session is now hearing the channel", guild.getId());
-        engagement.ask().ask(guild, question, historyBefore(question));
+        engagement.ask().ask(guild, question, audio, historyBefore(question));
         return true;
     }
 

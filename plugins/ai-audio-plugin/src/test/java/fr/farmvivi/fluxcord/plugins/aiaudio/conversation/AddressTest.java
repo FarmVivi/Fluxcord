@@ -141,6 +141,50 @@ class AddressTest {
                 List.of("Poubelle")));
     }
 
+    @Test
+    void theListOfNamesHandedBackIsNotSomethingSomebodySaid() {
+        assertTrue(Address.echoesTheNames("Fluxcord Tardis", NAMES));
+        assertTrue(Address.echoesTheNames("Fluxcord, Tardis.", NAMES));
+        assertFalse(Address.echoesTheNames("Tardis", NAMES), "one name is a summons");
+        assertFalse(Address.echoesTheNames("Tardis Tardis", NAMES), "so is calling twice");
+        assertFalse(Address.echoesTheNames("Fluxcord Tardis joue", NAMES));
+        assertFalse(Address.echoesTheNames("Fluxcord Bot", List.of("Fluxcord", "Fluxcord Bot")), "one long name");
+        assertFalse(Address.echoesTheNames(null, NAMES));
+        assertFalse(Address.echoesTheNames("", List.of()));
+    }
+
+    /** MEASURED, 2026-12-19: "OK Tardis" was written down as one word, and the question was dropped. */
+    @Test
+    void aCallGluedToTheNameStillWakesIt() {
+        List<String> names = List.of("Tardis");
+
+        assertTrue(Address.addressed("L'Okétardis", names), "this exact transcription was lost");
+        for (String glued : List.of("Oktardis", "Okaytardis", "Okeytardis", "Hétardis", "Heytardis", "Ehtardis")) {
+            assertTrue(Address.addressed(glued + ", mets de la musique", names), glued);
+        }
+        assertTrue(Address.addressed("Okfluxcord Bot, tu es la ?", List.of("Fluxcord Bot")));
+    }
+
+    @Test
+    void aGluedCallForgivesTheSpaceAndNothingElse() {
+        List<String> names = List.of("Tardis");
+
+        assertFalse(Address.addressed("Oketardif", names), "the name itself must be exact");
+        assertFalse(Address.addressed("Oketardise", names), "nothing may follow the name");
+        assertFalse(Address.addressed("Roketardis", names), "nothing may precede the call");
+        assertFalse(Address.addressed("Supertardis", names), "any other prefix makes another word");
+        assertFalse(Address.addressed("ok, il est tard", names));
+        assertFalse(Address.addressed("he, tu viens plus tard dis ?", List.of("Fluxcord")));
+    }
+
+    /** "heros" is "he" + "Ros" and "helas" is "he" + "Las": a short name gets no such help. */
+    @Test
+    void aShortNameIsNotFoundInsideAnOrdinaryWord() {
+        assertFalse(Address.addressed("c'est un heros", List.of("Ros")));
+        assertFalse(Address.addressed("helas, il pleut", List.of("Las")));
+        assertTrue(Address.addressed("ok Ros, tu es la ?", List.of("Ros")), "said as its own word, it counts");
+    }
+
     /**
      * The sentence that is nothing but the name, which is both a summons with no request in it and the exact
      * shape a hallucinated wake word takes - MEASURED 2026-11-07, twice: a sub-second clip of microphone

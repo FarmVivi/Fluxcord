@@ -78,7 +78,7 @@ class WakeGateTest {
                     return true;
                 },
                 (g, userId, audio) -> heard.add(audio),
-                (g, question, history) -> {
+                (g, question, audio, history) -> {
                     asked.add(question.text());
                     askers.add(question.userId());
                     historyGiven.add(history);

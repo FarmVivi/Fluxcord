@@ -55,12 +55,15 @@ public class CommandTools implements ToolSource {
     public static final String RUN_A_COMMAND = "run_a_discord_command";
 
     /** Longest catalogue written into the tool description, in characters, so context stays bounded. */
-    static final int MAX_CATALOGUE_LENGTH = 4_000;
+    static final int MAX_CATALOGUE_LENGTH = 12_000;
 
     private static final Logger logger = LoggerFactory.getLogger(CommandTools.class);
 
     /** The tail of every "there is no such thing here" answer, written once. */
     private static final String IN_THIS_SERVER = "\" in this server.";
+
+    /** How long to wait for a command that answers later. A track is usually found in under a second. */
+    private static final long DEFERRED_REPLY_MS = 4_000;
 
     private final CommandService commands;
     private final Function<String, Optional<Guild>> guilds;
@@ -86,14 +89,18 @@ public class CommandTools implements ToolSource {
         Map<String, ChatModel.Tool.Parameter> parameters = new LinkedHashMap<>();
         parameters.put("command", ChatModel.Tool.Parameter.requiredString(
                 "The command to run, exactly as it is named below. A subcommand is written with its parent, "
-                        + "like \"queue clear\"."));
+                        + "like \"parent child\"."));
         parameters.put("arguments", ChatModel.Tool.Parameter.optionalString(
-                "The command's options. A JSON object like {\"query\": \"daft punk\"} is clearest, but the "
+                "The command's options. A JSON object like {\"option\": \"value\"} is clearest, but the "
                         + "bare value is accepted when the command takes one option."));
         return List.of(new ChatModel.Tool(RUN_A_COMMAND,
-                "Do something on this Discord server by running one of the bot's own commands — play music, "
-                        + "skip a track, change the volume. Use it whenever somebody asks for an action "
-                        + "rather than an answer: doing it is better than describing how. The command runs "
+                // No command is named here: they come and go with the plugins, and each describes itself below.
+                "Do something on this Discord server by running one of the bot's own commands. Use it whenever "
+                        + "somebody asks for an action rather than an answer: doing it is better than "
+                        + "describing how. One call does one thing, and a command that takes a search acts on "
+                        + "its first result only. For several things, first find out exactly which ones, with "
+                        + "another tool when you do not already know, and then call this once for each of "
+                        + "them. The command runs "
                         + "with the permissions of whoever asked, so it may be refused, and you will be told "
                         + "why.\n\nAvailable commands:\n" + catalogue(),
                 parameters));
@@ -153,7 +160,11 @@ public class CommandTools implements ToolSource {
         logger.debug("The model runs /{} {} as {} (channel {})", command.getName(), options,
                 member.get().getEffectiveName(), output == null ? "none" : output.getId());
         AiCommandContext context = new AiCommandContext(command, member.get(), output, locale, options);
-        String outcome = report(command, context, run(command, context));
+        CommandResult result = run(command, context);
+        if (result.isSuccess()) {
+            context.awaitDeferredReply(DEFERRED_REPLY_MS);
+        }
+        String outcome = report(command, context, result);
         logger.debug("/{} answered: {}", command.getName(), oneLine(outcome));
         return outcome;
     }
@@ -248,7 +259,7 @@ public class CommandTools implements ToolSource {
                 }
                 continue;
             }
-            options.put(option.getName(), coerce(option, value, guild));
+            options.put(option.getName(), chosen(option, coerce(option, value, guild)));
         }
         return options;
     }
@@ -414,18 +425,64 @@ public class CommandTools implements ToolSource {
         return out.length() > MAX_CATALOGUE_LENGTH ? out.substring(0, MAX_CATALOGUE_LENGTH) : out;
     }
 
+    /**
+     * One option: its type or the only values it takes, whether it is needed, and what it is for.
+     *
+     * <p>MEASURED, 2026-12-20: asked to repeat "all of it", the model was never told that the choices were off,
+     * track and queue. It made up "all", which the command took for the current track.
+     */
+    private static String describe(CommandOption<?> option) {
+        StringBuilder line = new StringBuilder("    ").append(option.getName()).append(" (");
+        String choices = values(option);
+        line.append(choices.isEmpty() ? option.getType().name().toLowerCase(Locale.ROOT) : "one of " + choices);
+        if (option.isRequired()) {
+            line.append(", required");
+        }
+        line.append(')');
+        if (option.getDescription() != null && !option.getDescription().isBlank()) {
+            line.append(": ").append(oneLine(option.getDescription()));
+        }
+        return line.toString();
+    }
+
+    /** The only values an option takes, or an empty string when it takes any. */
+    private static String values(CommandOption<?> option) {
+        return option.getChoices() == null ? "" : String.join(", ", option.getChoices().stream()
+                .map(choice -> String.valueOf(choice.value())).toList());
+    }
+
+    /**
+     * Holds a value to the choices of its option, as Discord does for a human.
+     *
+     * @return the value of the choice that was meant, by its value or by the name people see
+     */
+    private static Object chosen(CommandOption<?> option, Object value) {
+        if (option.getChoices() == null || option.getChoices().isEmpty()) {
+            return value;
+        }
+        String wanted = String.valueOf(value).strip();
+        for (var choice : option.getChoices()) {
+            if (wanted.equalsIgnoreCase(String.valueOf(choice.value())) || wanted.equalsIgnoreCase(choice.name())) {
+                return choice.value();
+            }
+        }
+        throw new IllegalArgumentException("\"" + wanted + "\" is not a value of \"" + option.getName()
+                + "\". It takes one of: " + values(option) + ". Nothing was done.");
+    }
+
     private void describe(Command command, String prefix, List<String> lines) {
         String name = prefix.isEmpty() ? command.getName() : prefix + " " + command.getName();
         StringBuilder line = new StringBuilder("- ").append(name);
-        for (CommandOption<?> option : command.getOptions()) {
-            line.append(option.isRequired() ? " <" : " [").append(option.getName())
-                    .append(':').append(option.getType().name().toLowerCase(Locale.ROOT))
-                    .append(option.isRequired() ? '>' : ']');
-        }
         if (command.getDescription() != null && !command.getDescription().isBlank()) {
             line.append(" — ").append(oneLine(command.getDescription()));
         }
         lines.add(line.toString());
+        for (CommandOption<?> option : command.getOptions()) {
+            lines.add(describe(option));
+        }
+        if (command.getDetails() != null && !command.getDetails().isBlank()) {
+            lines.add("    How it works: " + oneLine(command.getDetails()));
+        }
         for (Command sub : command.getSubcommands()) {
             describe(sub, name, lines);
         }

@@ -1549,3 +1549,20 @@ which Opus then rejects:
 - **No Renovate rule and no contribution to JDA** (maintainer's choice): Renovate keeps proposing versions, the test above
   and `tools/voice-bench` decide.
 - **Unexplained:** why the Windows log of November had no failure.
+
+## 2026-12-20 — the voice agent: model, listening, commands
+
+Needs, decisions and measurements now live in the `fluxcord-ai-voice` skill; this is the summary.
+
+| | |
+| --- | --- |
+| Model | `gemini-live-1` by default. Same audio price as the 2.5 it replaces, first words in half a second instead of 2.7 s, no session closed with 1007 |
+| Listening | Stays local during a session; only sentences for the bot are sent. It was deaf after its first answer: Google gives the words only once it answers |
+| Hanging up | On a goodbye, soon when the room moves on, patiently in silence |
+| Local transcription | No longer answers what it hears, invents the bot's name on noise, or recites its instruction |
+| API | `CommandBuilder.details`, `CommandService.describeState` / `getStates`, `AudioConnectionClosingEvent`. Default methods only |
+| Core | `/leave`, open to anybody in the bot's voice channel (`commands.system.leave`) |
+| Music | The player message is found again after a restart, or removed when nothing is resumed; the auto-leave no longer hangs up on the other plugins |
+
+**Open:** a real memory and a personality that adapts (both decided, not built); the voice agent keeps its state when
+somebody else disconnects the bot; `/play` takes the first search result even when it has nothing to do with the request.

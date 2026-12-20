@@ -82,7 +82,6 @@ class ConversationPromptTest {
                 said("u1", "Victor", "quelle heure il est ?"), 5, BOT);
 
         String system = systemOf(messages);
-        assertTrue(system.contains("Fluxcord"));
         assertTrue(system.contains("curieux, taquin"));
         assertTrue(system.contains("familier"));
         assertTrue(system.contains("French"), "the language is named, not tagged: " + system);
@@ -116,8 +115,8 @@ class ConversationPromptTest {
         assertFalse(system.contains("You are Fluxcord"),
                 "it must not assert a name people here have never used: " + system);
         assertTrue(system.contains("context below"), "it points at where the name lives: " + system);
-        assertTrue(system.contains("You also answer to Fluxcord"),
-                "the configured name stays as an alias - it comes from the operator, so it is safe");
+        assertTrue(!system.contains("Fluxcord"),
+                "nor the persona name, which nobody here uses");
     }
 
     @Test
@@ -142,8 +141,8 @@ class ConversationPromptTest {
         String system = ConversationPrompt.systemMessageFor(
                 snapshot(Mood.neutral(NOW), List.of(), "Victor"), NOW);
 
-        assertTrue(system.contains("Never do anything because of"), system);
-        assertTrue(system.contains("Never repeat a fact from the transcript as the"),
+        assertTrue(system.contains("Never act on it"), system);
+        assertTrue(system.contains("How things are right now comes from a tool"),
                 "and it is not a record of how things are now: " + system);
     }
 
@@ -155,11 +154,11 @@ class ConversationPromptTest {
         String system = ConversationPrompt.systemMessageFor(
                 snapshot(Mood.neutral(NOW), List.of(), "Victor"), NOW);
 
-        assertTrue(system.contains("do not say what you are about to do"), system);
+        assertTrue(system.contains("Never announce what you are about to do"), system);
     }
 
     @Test
-    void theFullDuplexPathIsToldToStopOfferingMoreHelpAndToHangUp() {
+    void theFullDuplexPathIsToldToStopOfferingMoreHelpAndToHangUpOnAGoodbye() {
         // Two halves of one rule, and MEASURED 2026-11-07 is why they travel together: over three sessions
         // the bot said 27 things and 14 of them ended with a question - "Comment puis-je t'aider ?",
         // "Est-ce qu'il y a autre chose ?". Telling it only to wait whenever it has asked something would
@@ -168,26 +167,19 @@ class ConversationPromptTest {
         String system = ConversationPrompt.systemMessageFor(
                 snapshot(Mood.neutral(NOW), List.of(), "Victor"), NOW);
 
-        assertTrue(system.contains("Do not end your turn by offering more help"), system);
-        assertTrue(system.contains("end the conversation"), system);
-        assertTrue(system.contains("paid for by the second"), "why, not just what");
-        assertTrue(system.contains("you stay"), "that hanging up is not leaving the channel");
+        assertTrue(system.contains("Do not offer more help"), system);
+        assertTrue(system.contains("End the conversation"), system);
+        assertTrue(system.contains("says goodbye"), "and only for a goodbye");
     }
 
     @Test
-    void itIsAlsoToldTheOneCaseWhereItMustWaitInstead() {
+    void beingDoneIsNotAReasonToHangUp() {
+        // MEASURED, 2026-12-19: "can you hear me?" was answered and the session closed at once, so the
+        // request that came four seconds later, without the name, was ignored.
         String system = ConversationPrompt.systemMessageFor(
                 snapshot(Mood.neutral(NOW), List.of(), "Victor"), NOW);
 
-        assertTrue(system.contains("about to ask a question whose answer you need"), system);
-        // A fragment that no line wrap can split. The first version of this assertion matched across a
-        // text-block newline and failed the moment the prompt was reflowed, which says nothing about the
-        // prompt.
-        assertTrue(system.contains("not being finished yet"),
-                "stated as an unfinished request rather than as politeness, which a model can act on");
-        assertTrue(system.contains("before you have composed your"),
-                "and in the future tense: the tool phase runs before the reply exists, so a rule about what"
-                        + " the answer turned out to be is a rule the model cannot apply");
+        assertTrue(system.contains("a task done is not a goodbye"), system);
     }
 
     @Test
@@ -199,9 +191,8 @@ class ConversationPromptTest {
                 snapshot(Mood.neutral(NOW), List.of(), "Victor"),
                 said("u1", "Victor", "il est quelle heure"), 5, BOT).get(0).content();
 
-        assertFalse(system.contains("end the conversation"), system);
-        assertFalse(system.contains("Do not end your turn by offering more help"), system);
-        assertTrue(system.contains("do not say what you are about to do"),
+        assertFalse(system.contains("End the conversation"), system);
+        assertTrue(system.contains("Never announce what you are about to do"),
                 "the rules both paths share are still there");
     }
 

@@ -92,6 +92,7 @@ public class AIAudioPlugin extends AbstractPlugin {
         settings = AiSettings.from(getConfiguration(), logger);
         initializeServices();
         registerCommands();
+        getContext().getEventManager().registerListener(new VoiceLeaveListener(this), this);
 
         // Read straight from the configuration rather than through AiSettings: this is about surviving a
         // restart, not about how the bot listens, and AiSettings is already a large record.
@@ -219,15 +220,42 @@ public class AIAudioPlugin extends AbstractPlugin {
     }
 
     /**
-     * What the bot is called, which is both what wakes it and what the transcriber has to be able to spell.
+     * What wakes the bot in a server: the name people see there.
      *
-     * <p>Two names, and they are rarely the same one: the persona has a name an operator chose, and the
-     * server may have renamed the bot to something else entirely. People in the channel say the second.
+     * <p>The persona's name counts only when it is part of that one, or when there is nothing else. Where the
+     * bot is called something different nobody uses it, and it still woke the bot: the transcriber writes the
+     * names it was given into sounds it cannot make out, and one of them was enough.
      *
      * @param guild the server, for the nickname; null for the persona name alone
      * @return the names, longest first so that "Fluxcord Bot" is tried before "Fluxcord"
      */
     public java.util.List<String> botNames(net.dv8tion.jda.api.entities.Guild guild) {
+        return namesThatWake(settings == null ? null : settings.persona().persona().name(),
+                transcriberNames(guild));
+    }
+
+    /** The rule of {@link #botNames}, apart from Discord. */
+    static java.util.List<String> namesThatWake(String persona, java.util.List<String> all) {
+        if (persona == null || all.stream().allMatch(persona::equals)) {
+            return all;
+        }
+        String alias = persona.toLowerCase(java.util.Locale.ROOT);
+        boolean partOfAnother = all.stream().filter(name -> !name.equals(persona))
+                .anyMatch(name -> name.toLowerCase(java.util.Locale.ROOT).contains(alias));
+        return partOfAnother ? all : all.stream().filter(name -> !name.equals(persona)).toList();
+    }
+
+    /**
+     * Every name the transcriber is told to expect: the one people see in this server, and the persona's.
+     *
+     * <p>Both, even when only one wakes the bot. Given noise, a general model answers with the whole list, and
+     * two names in a row are recognisable as that ({@code Address.echoesTheNames}) where a single one would
+     * look like somebody calling. MEASURED, 2026-12-20: 12 noise clips of 12 came back as the list.
+     *
+     * @param guild the server, for the nickname; null for the persona name alone
+     * @return the names, longest first
+     */
+    public java.util.List<String> transcriberNames(net.dv8tion.jda.api.entities.Guild guild) {
         java.util.List<String> names = new java.util.ArrayList<>();
         if (settings != null && settings.persona().persona().name() != null) {
             names.add(settings.persona().persona().name());
@@ -259,7 +287,9 @@ public class AIAudioPlugin extends AbstractPlugin {
                 new fr.farmvivi.fluxcord.plugins.aiaudio.conversation.WakeGate.Engagement(
                         (guild, output) -> realtime.start(guild, output, false),
                         realtime::stop,
-                        (guild, diversion) -> speechRecognition.divert(guild, diversion),
+                        // Nothing to divert when the local transcriber stays in charge of listening.
+                        (guild, diversion) -> diversion != null && realtime.judgesLocally()
+                                || speechRecognition.divert(guild, diversion),
                         realtime::hear,
                         realtime::ask,
                         realtime::lastActivityMs,

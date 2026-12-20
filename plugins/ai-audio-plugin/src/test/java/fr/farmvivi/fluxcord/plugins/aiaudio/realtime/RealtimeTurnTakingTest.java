@@ -75,6 +75,7 @@ class RealtimeTurnTakingTest {
                 }
             };
         }, List.of("Fluxcord"));
+        events.accept(new RealtimeProtocol.Event.Ready());
         sent.clear();
     }
 

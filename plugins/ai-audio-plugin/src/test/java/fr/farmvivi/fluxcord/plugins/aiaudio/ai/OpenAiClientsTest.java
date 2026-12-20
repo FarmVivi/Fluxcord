@@ -316,7 +316,11 @@ class OpenAiClientsTest {
         assertEquals("gemma4:e4b-it-qat", sent.get("model").getAsString());
         assertFalse(sent.get("stream").getAsBoolean());
         assertFalse(sent.get("think").getAsBoolean(), "a thinking block is pure latency here");
-        JsonObject message = sent.getAsJsonArray("messages").get(0).getAsJsonObject();
+        JsonObject role = sent.getAsJsonArray("messages").get(0).getAsJsonObject();
+        assertEquals("system", role.get("role").getAsString());
+        assertTrue(role.get("content").getAsString().contains("never answered"),
+                "or a question in the recording is answered instead of written down");
+        JsonObject message = sent.getAsJsonArray("messages").get(1).getAsJsonObject();
         assertTrue(message.has("images"), "media travels in 'images', never in 'audio'");
         assertFalse(message.has("audio"));
         assertEquals(1, message.getAsJsonArray("images").size());
@@ -324,7 +328,7 @@ class OpenAiClientsTest {
         byte[] decoded = java.util.Base64.getDecoder()
                 .decode(message.getAsJsonArray("images").get(0).getAsString());
         assertEquals("RIFF", new String(decoded, 0, 4, StandardCharsets.US_ASCII));
-        assertTrue(message.get("content").getAsString().contains("fr"),
+        assertTrue(message.get("content").getAsString().contains("French"),
                 "naming the language helps a general-purpose model");
     }
 
@@ -337,12 +341,12 @@ class OpenAiClientsTest {
                 .transcribe(new PcmAudio(new byte[3200], 16_000, 1), "fr", List.of("Fluxcord", "TARDIS"));
 
         String instruction = JsonParser.parseString(new String(lastBody.get(), StandardCharsets.UTF_8))
-                .getAsJsonObject().getAsJsonArray("messages").get(0).getAsJsonObject()
+                .getAsJsonObject().getAsJsonArray("messages").get(1).getAsJsonObject()
                 .get("content").getAsString();
         assertTrue(instruction.contains("Fluxcord, TARDIS"), instruction);
         // Words that may occur, not words to prefer: told to prefer them, a chat model starts putting
         // them into sentences that never contained them.
-        assertTrue(instruction.contains("may occur"), instruction);
+        assertTrue(instruction.contains("Possible names"), instruction);
     }
 
     @Test
@@ -355,9 +359,18 @@ class OpenAiClientsTest {
 
         JsonObject sent = JsonParser.parseString(new String(lastBody.get(), StandardCharsets.UTF_8))
                 .getAsJsonObject();
-        String instruction = sent.getAsJsonArray("messages").get(0).getAsJsonObject()
+        String instruction = sent.getAsJsonArray("messages").get(1).getAsJsonObject()
                 .get("content").getAsString();
-        assertFalse(instruction.contains("The audio is in"), "no language is imposed");
+        assertFalse(instruction.contains("It is in"), "no language is imposed");
+    }
+
+    @Test
+    void ollamaTranscriptionThatRecitesItsInstructionHeardNothing() {
+        answer("/api/chat", 200, "application/json", ("{\"message\":{\"content\":\"Batch transcribe this recording word "
+                + "for word. It is in French. Possible names: Fluxcord, TARDIS.\"}}").getBytes(StandardCharsets.UTF_8));
+
+        assertEquals("", new OllamaSpeechToText(ollamaEndpoint("gemma4:e4b-it-qat"), http)
+                .transcribe(new PcmAudio(new byte[3200], 16_000, 1), "fr", List.of("Fluxcord", "TARDIS")));
     }
 
     @Test

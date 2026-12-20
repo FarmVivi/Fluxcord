@@ -385,6 +385,22 @@ class ServicesTest {
         assertTrue(memory.channelHistory(GUILD_ID, "c1", 10).isEmpty());
     }
 
+    /** MEASURED, 2026-12-20: given noise, the transcriber hands back the names it was told to expect. */
+    @Test
+    void theListOfNamesHandedBackIsNeitherPostedNorRemembered() throws Exception {
+        when(plugin.transcriberNames(guild)).thenReturn(List.of("Fluxcord", "Marvin"));
+        List<String> posted = new java.util.ArrayList<>();
+
+        AudioReceiveHandler handler = startTranscribing((audio, language, vocabulary) -> "Fluxcord Marvin",
+                recordingChannel(posted));
+        speaks(handler, USER_ID, 600);
+        now.addAndGet(2000);
+
+        Thread.sleep(300);
+        assertTrue(posted.isEmpty());
+        assertTrue(memory.channelHistory(GUILD_ID, "c1", 10).isEmpty());
+    }
+
     @Test
     void aFailingProviderIsLoggedAndTheSessionKeepsRunning() throws Exception {
         // A scheduled task that throws is never run again, so a bad segment must not kill the poller.

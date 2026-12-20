@@ -200,6 +200,13 @@ public class ConversationService {
             return;
         }
         java.util.List<String> names = plugin.botNames(guild);
+        // A session is open and the local transcriber is still the one listening: the conversation decides
+        // whether this sentence is for the bot, because it knows who the bot was just talking to.
+        WakeGate open = plugin.getWakeGate();
+        if (open != null && open.isEngaged(guild) && plugin.getRealtime().judgesLocally()) {
+            plugin.getRealtime().offer(guild, turn, audio);
+            return;
+        }
         if (!chat.isAddressedToUs(turn.text(), names)) {
             logger.debug("Not addressed to us (none of {}): {}", chat.triggers(names), turn.text());
             return;
@@ -225,7 +232,7 @@ public class ConversationService {
             }
             worker.execute(() -> {
                 try {
-                    gate.engage(guild, output, question);
+                    gate.engage(guild, output, question, audio);
                 } catch (RuntimeException e) {
                     logger.warn("Could not engage the hosted session in guild {}: {}",
                             guild.getId(), e.getMessage());

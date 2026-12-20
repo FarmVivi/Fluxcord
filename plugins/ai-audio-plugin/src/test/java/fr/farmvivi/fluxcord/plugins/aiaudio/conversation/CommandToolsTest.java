@@ -6,6 +6,7 @@ import fr.farmvivi.fluxcord.api.command.CommandRegistry;
 import fr.farmvivi.fluxcord.api.command.CommandResult;
 import fr.farmvivi.fluxcord.api.command.CommandService;
 import fr.farmvivi.fluxcord.api.command.option.CommandOption;
+import fr.farmvivi.fluxcord.api.command.option.OptionChoice;
 import fr.farmvivi.fluxcord.api.command.option.OptionType;
 import fr.farmvivi.fluxcord.plugins.aiaudio.ai.ChatModel;
 import fr.farmvivi.fluxcord.plugins.aiaudio.memory.Turn;
@@ -140,8 +141,46 @@ class CommandToolsTest {
 
         String catalogue = tools.catalogue();
 
-        assertTrue(catalogue.contains("- play <query:string> [now:boolean]"), catalogue);
-        assertTrue(catalogue.contains("Play a track"), catalogue);
+        assertTrue(catalogue.contains("- play — Play a track"), catalogue);
+        assertTrue(catalogue.contains("query (string, required): what to query"), catalogue);
+        assertTrue(catalogue.contains("now (boolean): what to now"), catalogue);
+    }
+
+    private Command loop() {
+        CommandOption<?> mode = option("mode", OptionType.STRING, false);
+        when(mode.getChoices()).thenAnswer(i -> List.of(OptionChoice.of("Piste", "track"),
+                OptionChoice.of("File d'attente", "queue")));
+        return command("loop", "Repeat", mode);
+    }
+
+    @Test
+    void theCatalogueGivesTheOnlyValuesAnOptionTakesAndHowTheCommandWorks() {
+        when(loop().getDetails()).thenReturn("track repeats one, queue repeats all");
+
+        String catalogue = tools.catalogue();
+
+        assertTrue(catalogue.contains("mode (one of track, queue)"), catalogue);
+        assertTrue(catalogue.contains("How it works: track repeats one, queue repeats all"), catalogue);
+    }
+
+    /** MEASURED, 2026-12-20: asked to repeat everything, the model made up "all" and one track was repeated. */
+    @Test
+    void aValueThatIsNotAChoiceIsRefusedWithTheOnesThatAre() {
+        loop();
+
+        String answer = run("{\"command\":\"loop\",\"arguments\":\"{\\\"mode\\\":\\\"all\\\"}\"}");
+
+        assertTrue(answer.contains("track, queue"), answer);
+        verify(service, never()).executeCommand(any(), any());
+    }
+
+    @Test
+    void aChoiceMayBeGivenByTheNamePeopleSee() {
+        loop();
+
+        run("{\"command\":\"loop\",\"arguments\":\"{\\\"mode\\\":\\\"file d'attente\\\"}\"}");
+
+        assertEquals("queue", executedContext().getOption("mode", ""));
     }
 
     @Test
@@ -339,6 +378,29 @@ class CommandToolsTest {
 
         assertTrue(answer.contains("was refused"), answer);
         assertTrue(answer.contains("permission"), answer);
+    }
+
+    /** MEASURED, 2026-12-20: "/play" answers once the track is found, and the model was told nothing was said. */
+    @Test
+    void aCommandThatAnswersLaterIsWaitedFor() {
+        play();
+        when(service.executeCommand(any(), any())).thenAnswer(i -> {
+            CommandContext context = i.getArgument(1);
+            context.deferReply();
+            new Thread(() -> {
+                try {
+                    Thread.sleep(150);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                context.replySuccess("Track added: Around the World");
+            }).start();
+            return CommandResult.success();
+        });
+
+        String answer = run("{\"command\":\"play\",\"arguments\":\"daft punk\"}");
+
+        assertTrue(answer.contains("Track added: Around the World"), answer);
     }
 
     @Test

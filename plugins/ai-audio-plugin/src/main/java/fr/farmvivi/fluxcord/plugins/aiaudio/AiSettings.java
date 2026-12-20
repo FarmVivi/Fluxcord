@@ -583,8 +583,7 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
         OPENAI,
         /**
          * Google's Live API ({@code BidiGenerateContent}): the model is named in the first frame, the key
-         * goes in the URL, and what happened is told by which top-level key a frame has. Roughly an order
-         * of magnitude cheaper per minute of conversation.
+         * goes in the URL, and what happened is told by which top-level key a frame has.
          */
         GEMINI;
 
@@ -697,13 +696,17 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
         /**
          * Google's current live model.
          *
+         * <p>MEASURED, 2026-12-19, against {@code gemini-2.5-flash-native-audio-latest}, the default until
+         * then, at the same audio price: first words after 0.45 s instead of 2.7 s, and no session out of 20
+         * closed by the service where 7 out of 20 were (1007, {@code CONTENT_TYPE_AUDIO}).
+         *
          * <p>MEASURED, 2026-10-03: a wrong name here is not a soft failure. The handshake succeeds, the setup
          * frame is accepted, and the socket is then closed with 1008 and
          * "is not found for API version v1beta, or is not supported for bidiGenerateContent" - so the
          * symptom is a conversation that opens and dies. The names that work are the ones listing
          * {@code bidiGenerateContent} in {@code GET /v1beta/models}.
          */
-        private static final String DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-native-audio-latest";
+        private static final String DEFAULT_GEMINI_MODEL = "gemini-live-1";
         private static final String DEFAULT_GEMINI_VOICE = "Puck";
 
         /** The default silence that ends an utterance when this plugin is the one closing turns. */
@@ -721,19 +724,18 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
          *
          * <p>Shorter than the session window on purpose, and the two do different jobs: the session window
          * decides how long we keep paying to listen, this one decides how long "the next thing said" is
-         * still obviously part of the same exchange. Twelve seconds covers answering a question the bot
-         * just asked, or correcting what it just did, without claiming every sentence in a busy channel.
+         * still obviously part of the same exchange. It covers answering a question the bot just asked,
+         * or correcting what it just did, without claiming every sentence in a busy channel.
          * Between this and the session window is the grey zone, and that is the only place the classifier
          * is asked - so making this longer buys fewer questions and more interruptions, and shorter buys
          * the opposite.
          *
-         * <p>MEASURED live, 2026-10-04: twelve seconds was too short. "tu m as menti, fais la commande",
-         * said thirteen seconds after the bot had answered, fell outside the window by one second and the
-         * classifier then got it wrong - so an obvious follow-up went unanswered twice over. Twenty seconds
-         * sits comfortably inside the thirty-second session window: anything still being paid for is recent
-         * enough that a second-person sentence is far more likely to be ours than not.
+         * <p>Eight, which is what Google and Amazon settled on for their own assistants. It was twenty until
+         * 2026-12-20, and the bot then answered "what are we eating tonight?" said to somebody else in the
+         * room. The cost is known: MEASURED, the classifier misses about one real request in three said
+         * without the name in a busy room, so a late follow-up may need it.
          */
-        private static final int DEFAULT_FOLLOW_UP_SECONDS = 20;
+        private static final int DEFAULT_FOLLOW_UP_SECONDS = 8;
 
         public RealtimeSettings {
             api = api == null ? RealtimeApi.OPENAI : api;

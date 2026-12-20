@@ -3,6 +3,7 @@ package fr.farmvivi.fluxcord.plugins.aiaudio.conversation;
 import java.text.Normalizer;
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -35,6 +36,17 @@ public final class Address {
      * Three would start joining ordinary French into something close to anything.
      */
     private static final int MAX_WINDOW = 2;
+
+    /** What people say right before a name, normalised, and that a transcriber sometimes glues to it. */
+    private static final List<String> CALLS = List.of("ok", "oke", "okay", "okey", "he", "hey", "eh");
+
+    /**
+     * The shortest name that may be found glued to a call.
+     *
+     * <p>Below this, ordinary French is made of a call and a short name: "heros" is "he" + "Ros" and
+     * "helas" is "he" + "Las".
+     */
+    private static final int MIN_GLUED_NAME = 5;
 
     private Address() {
     }
@@ -102,6 +114,36 @@ public final class Address {
     }
 
     /**
+     * Whether the sentence is several of the bot's different names in a row and nothing else.
+     *
+     * <p>MEASURED, 2026-12-19, three times in five minutes: 0.6 s of noise came back from the local
+     * transcriber as the bot's two names one after the other, which is the vocabulary it was given and not
+     * something anybody said. Nobody calls the same bot by two names at once.
+     *
+     * @param spoken what was said, as transcribed
+     * @param names  the names that count as being addressed
+     * @return true when this is the list of names handed back
+     */
+    public static boolean echoesTheNames(String spoken, Collection<String> names) {
+        if (spoken == null) {
+            return false;
+        }
+        // Longest first, so that "Fluxcord Bot" is one name and not "Fluxcord" followed by something else.
+        List<String> longestFirst = usable(names).stream()
+                .sorted(java.util.Comparator.comparingInt(String::length).reversed()).toList();
+        String rest = " " + normalise(spoken) + " ";
+        int found = 0;
+        for (String name : longestFirst) {
+            String without = rest.replace(" " + name + " ", "  ");
+            if (!without.equals(rest)) {
+                found++;
+                rest = without;
+            }
+        }
+        return found > 1 && rest.isBlank();
+    }
+
+    /**
      * Whether these words contain the name, allowing for the transcriber having got it slightly wrong.
      *
      * <p>MEASURED, 2026-10-03, on a real evening of conversation: a bot called "Poubelle" was written down as
@@ -128,7 +170,7 @@ public final class Address {
         for (int size = 1; size <= widest; size++) {
             for (int start = 0; start + size <= words.length; start++) {
                 String candidate = String.join("", java.util.Arrays.copyOfRange(words, start, start + size));
-                if (candidate.equals(name)) {
+                if (candidate.equals(name) || gluedToACall(candidate, name)) {
                     return true;
                 }
                 // A single word has to match exactly. Allowing it to be a character out would wake a bot
@@ -147,6 +189,19 @@ public final class Address {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether this is the name with an "ok", "hey" or "eh" stuck to the front of it.
+     *
+     * <p>MEASURED, 2026-12-19: "OK" and the name came back as one word, so the name was never a word
+     * of its own and the question was dropped. What follows the call still has to be exactly the name: only
+     * the missing space is forgiven, not the spelling.
+     */
+    private static boolean gluedToACall(String candidate, String name) {
+        return name.length() >= MIN_GLUED_NAME
+                && candidate.endsWith(name)
+                && CALLS.contains(candidate.substring(0, candidate.length() - name.length()));
     }
 
     /** Levenshtein distance, one row at a time: the names here are short and this runs per utterance. */
