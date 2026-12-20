@@ -3,7 +3,8 @@ music:
   # Command descriptions
   command:
     play:
-      description: "Play music from a URL or search query"
+      description: "Add one track to the queue, or a whole playlist from its URL"
+      details: "A search adds its first result only: one call per track, with the exact title and artist. The track goes to the end of the queue; if nothing is playing, it starts."
       option:
         query: "URL or search query"
         now: "Play immediately, skipping current track"
@@ -16,6 +17,7 @@ music:
         resume: "Resume"
     skip:
       description: "Skip the current track"
+      details: "Ends the current track and starts the next one, if there is one."
     stop:
       description: "Stop playback and clear the queue"
     queue:
@@ -30,6 +32,7 @@ music:
         level: "Volume level (0-100)"
     loop:
       description: "Control loop mode"
+      details: "\"track\" repeats the current track, \"queue\" repeats the whole queue, \"off\" stops repeating."
       option:
         mode: "Loop mode"
       mode:
@@ -38,10 +41,13 @@ music:
         queue: "Queue"
     shuffle:
       description: "Toggle shuffle mode"
+      details: "This is a toggle: if shuffle is already on, the command turns it off."
     clear:
       description: "Clear the queue"
+      details: "Removes the tracks to come. The current one keeps playing: skip ends it, stop ends everything."
     remove:
       description: "Remove a track from the queue"
+      details: "Position 1 is the next track, never the current one."
       option:
         position: "Track position in queue"
     seek:
@@ -104,6 +110,17 @@ music:
     set: "🔊 Volume set to **{0}%**"
   
   # Loop messages
+
+  # The state of the moment, in one line, for whoever runs commands without seeing the player
+  state:
+    playing: "playing: {0}"
+    paused: "paused: {0}"
+    nothing: "nothing is playing"
+    next: "{0} coming next: {1}"
+    volume: "volume {0} %"
+    loop_track: "repeating the track"
+    loop_queue: "repeating the queue"
+    shuffle: "shuffle is on"
   loop:
     disabled: "🔁 Loop mode disabled"
     track: "🔂 Looping current track"

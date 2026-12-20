@@ -8,6 +8,7 @@ import fr.farmvivi.fluxcord.api.permissions.Permission;
 import fr.farmvivi.fluxcord.api.permissions.PermissionDefault;
 import fr.farmvivi.fluxcord.api.plugin.AbstractPlugin;
 import fr.farmvivi.fluxcord.plugins.music.commands.*;
+import fr.farmvivi.fluxcord.plugins.music.player.PlayerState;
 import fr.farmvivi.fluxcord.plugins.music.events.MusicButtonListener;
 import fr.farmvivi.fluxcord.plugins.music.events.MusicModalListener;
 import fr.farmvivi.fluxcord.plugins.music.player.MusicPlayer;
@@ -62,6 +63,8 @@ public class MusicPlugin extends AbstractPlugin {
 
         // Register commands
         registerCommands();
+        getCommands().describeState(guild -> musicManager.findPlayer(guild.getId())
+                .map(player -> PlayerState.describe(player, getLanguage())).orElse(""));
 
         // Load configuration
         loadConfiguration();
@@ -87,6 +90,7 @@ public class MusicPlugin extends AbstractPlugin {
         // the core telling its plugins what it is doing with their audio.
         duckingPause = new DuckingPauseListener(getId(), musicManager);
         eventManager.registerListener(duckingPause, this);
+        eventManager.registerListener(new VoiceLeaveListener(musicManager), this);
 
         logger.info("Music Plugin enabled successfully!");
     }
@@ -176,6 +180,7 @@ public class MusicPlugin extends AbstractPlugin {
 
     private void registerCommands() {
         musicCommand("play", builder -> {
+            builder.details(text("music.command.play.details"));
             builder
                     // The one answer the room wants: what was just queued, and by whom. Hiding it would
                     // leave everybody else wondering where the music came from.
@@ -211,6 +216,7 @@ public class MusicPlugin extends AbstractPlugin {
         });
 
         musicCommand("skip", builder -> {
+            builder.details(text("music.command.skip.details"));
             builder
                     .permission(permissionKey(PERM_SKIP))
                     .aliases("s", "next")
@@ -264,6 +270,7 @@ public class MusicPlugin extends AbstractPlugin {
         });
 
         musicCommand("loop", builder -> {
+            builder.details(text("music.command.loop.details"));
             builder
                     .permission(permissionKey(PERM_QUEUE))
                     .stringOption(
@@ -282,6 +289,7 @@ public class MusicPlugin extends AbstractPlugin {
         });
 
         musicCommand("shuffle", builder -> {
+            builder.details(text("music.command.shuffle.details"));
             builder
                     .permission(permissionKey(PERM_QUEUE))
                     .executor((ctx, cmd) -> {
@@ -291,6 +299,7 @@ public class MusicPlugin extends AbstractPlugin {
         });
 
         musicCommand("clear", builder -> {
+            builder.details(text("music.command.clear.details"));
             builder.permission(permissionKey(PERM_ADMIN))
                     .executor((ctx, cmd) -> {
                         new ClearCommand(this).execute(ctx);
@@ -299,6 +308,7 @@ public class MusicPlugin extends AbstractPlugin {
         });
 
         musicCommand("remove", builder -> {
+            builder.details(text("music.command.remove.details"));
             builder
                     .permission(permissionKey(PERM_QUEUE))
                     .integerOption("position", text("music.command.remove.option.position"), true, 1, 1000, this::suggestQueuePositions)

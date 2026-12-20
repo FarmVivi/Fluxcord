@@ -3,7 +3,8 @@ music:
   # Descriptions des commandes
   command:
     play:
-      description: "Jouer de la musique à partir d'une URL ou d'une recherche"
+      description: "Ajouter un titre à la file, ou une playlist entière avec son URL"
+      details: "Une recherche ajoute seulement le premier résultat : un appel par titre, avec le nom exact du titre et de l'artiste. Le titre se met à la suite de la file ; si rien ne joue, il démarre."
       option:
         query: "URL ou recherche"
         now: "Jouer immédiatement, en sautant la piste actuelle"
@@ -16,6 +17,7 @@ music:
         resume: "Reprendre"
     skip:
       description: "Passer la piste actuelle"
+      details: "Arrête le titre en cours et lance le suivant, s'il y en a un."
     stop:
       description: "Arrêter la lecture et vider la file d'attente"
     queue:
@@ -30,6 +32,7 @@ music:
         level: "Niveau de volume (0-100)"
     loop:
       description: "Contrôler le mode de répétition"
+      details: "« track » répète le titre en cours, « queue » répète toute la file, « off » arrête la répétition."
       option:
         mode: "Mode de répétition"
       mode:
@@ -38,10 +41,13 @@ music:
         queue: "File d'attente"
     shuffle:
       description: "Activer/désactiver le mode aléatoire"
+      details: "C'est une bascule : si le mode aléatoire est déjà actif, la commande le désactive."
     clear:
       description: "Vider la file d'attente"
+      details: "Enlève les titres à venir. Le titre en cours continue : skip le passe, stop arrête tout."
     remove:
       description: "Retirer une piste de la file d'attente"
+      details: "La position 1 est le prochain titre, jamais celui en cours."
       option:
         position: "Position de la piste dans la file"
     seek:
@@ -104,6 +110,17 @@ music:
     set: "🔊 Volume défini à **{0}%**"
   
   # Messages de répétition
+
+  # L'état du moment, en une ligne, pour qui lance des commandes sans voir le lecteur
+  state:
+    playing: "en cours : {0}"
+    paused: "en pause : {0}"
+    nothing: "rien ne joue"
+    next: "{0} à suivre : {1}"
+    volume: "volume {0} %"
+    loop_track: "répétition du titre"
+    loop_queue: "répétition de la file"
+    shuffle: "mode aléatoire actif"
   loop:
     disabled: "🔁 Mode répétition désactivé"
     track: "🔂 Répétition de la piste actuelle"

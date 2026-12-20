@@ -154,6 +154,9 @@ public class MusicPlayer {
         logger.info("[{}] Handling disconnect, stopping playback", guild.getName());
         cancelPendingDisconnect();
         stop();
+        // stop() arms the auto-leave timer, and there is nothing left to leave: firing later, it would send away a
+        // bot that has been called back for something else.
+        cancelQuitTask();
         plugin.getContext().getAudioService().deregisterSendHandler(guild, plugin);
         playerMessage.delete();
         clearState();
@@ -218,7 +221,8 @@ public class MusicPlayer {
                 logger.info("[{}] Auto-leaving voice channel after {} seconds of inactivity",
                         guild.getName(), timeoutMs / 1000);
 
-                guild.getAudioManager().closeAudioConnection();
+                // Only our own part of the connection: the core closes it once nobody uses it any more. Closing
+                // it here hung up on whatever other plugin was still talking or listening.
                 plugin.getContext().getAudioService().deregisterSendHandler(guild, plugin);
                 playerMessage.delete();
                 clearState();
@@ -261,6 +265,11 @@ public class MusicPlayer {
         stopStateAutosave();
         audioPlayer.destroy();
         playerMessage.stopUpdates();
+    }
+
+    /** @return true while a saved playback is being put back, when "nothing is playing" is not the truth yet */
+    public boolean isRestoring() {
+        return restoring;
     }
 
     // Getters
@@ -579,6 +588,7 @@ public class MusicPlayer {
             logger.warn("[{}] Failed to restore playback state", guild.getName(), e);
         } finally {
             restoring = false;
+            playerMessage.refresh();
             // Persist the normalized state (position/paused/queue after restore).
             saveState();
         }

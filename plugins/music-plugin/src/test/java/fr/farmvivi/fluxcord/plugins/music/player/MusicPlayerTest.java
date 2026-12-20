@@ -236,6 +236,36 @@ class MusicPlayerTest {
         assertEquals(2, player.getTrackScheduler().getQueueSize());
     }
 
+    /**
+     * MEASURED, 2026-12-20: a render slipped in between setting the text channel and joining the voice
+     * channel, saw nothing playing, and erased the id of the player message.
+     */
+    @Test
+    void aRenderDuringTheRestoreDoesNotForgetThePlayerMessage() {
+        net.dv8tion.jda.api.entities.channel.concrete.TextChannel text =
+                mock(net.dv8tion.jda.api.entities.channel.concrete.TextChannel.class);
+        when(text.getId()).thenReturn("42");
+        when(text.getIdLong()).thenReturn(42L);
+        when(text.sendMessage(any(net.dv8tion.jda.api.utils.messages.MessageCreateData.class)))
+                .thenReturn(mock(net.dv8tion.jda.api.requests.restaction.MessageCreateAction.class));
+        when(guild.getTextChannelById("42")).thenReturn(text);
+        when(audioManager.isConnected()).thenReturn(false);
+        doAnswer(call -> {
+            // Lets the render scheduled by the line above run to its end before the track is put back.
+            scheduler.submit(() -> {
+            }).get(5, TimeUnit.SECONDS);
+            return null;
+        }).when(audioManager).openAudioConnection(any());
+        PlaybackState state = new PlaybackState();
+        state.setVoiceChannelId(VOICE_ID);
+        state.setTextChannelId("42");
+        state.setCurrentTrack(encode("current"));
+
+        player.restoreFromState(state);
+
+        assertEquals(42L, player.getPlayerMessage().getChannelId());
+    }
+
     @Test
     void aStateWithoutACurrentTrackStartsTheQueue() {
         PlaybackState state = new PlaybackState();
@@ -281,8 +311,19 @@ class MusicPlayerTest {
 
         player.stop(); // schedules the quit task
 
-        verify(audioManager, timeout(2000)).closeAudioConnection();
         verify(audioService, timeout(2000)).deregisterSendHandler(guild, plugin);
+        verify(audioManager, never()).closeAudioConnection(); // another plugin may still be using it
+    }
+
+    @Test
+    void leavingDoesNotArmTheAutoLeaveForLater() {
+        when(plugin.getAutoLeaveTimeoutMs()).thenReturn(30L);
+        player.playTrack(track("a"));
+
+        player.handleDisconnect();
+
+        verify(audioService, after(300).times(1)).deregisterSendHandler(guild, plugin);
+        assertNull(savedState(), "nothing to resume after a restart");
     }
 
     @Test
@@ -314,5 +355,23 @@ class MusicPlayerTest {
 
     private String encode(String title) {
         return fr.farmvivi.fluxcord.plugins.music.state.TrackCodec.encode(playerManager, track(title));
+    }
+
+    /** MEASURED, 2026-12-20: music stopped, bot restarted, and the old message stayed there for good. */
+    @Test
+    void thePlayerMessageIsRemovedWhenARestartHasNothingToResume() {
+        storage.set(fr.farmvivi.fluxcord.api.storage.StorageKey.guild(GUILD_ID,
+                "music-plugin.player_messages.message_id"), "7");
+        storage.set(fr.farmvivi.fluxcord.api.storage.StorageKey.guild(GUILD_ID,
+                "music-plugin.player_messages.channel_id"), "42");
+        net.dv8tion.jda.api.entities.channel.concrete.TextChannel text =
+                mock(net.dv8tion.jda.api.entities.channel.concrete.TextChannel.class);
+        when(guild.getTextChannelById(42L)).thenReturn(text);
+        when(text.deleteMessageById(7L)).thenReturn(mock(net.dv8tion.jda.api.requests.restaction.AuditableRestAction.class));
+
+        fr.farmvivi.fluxcord.plugins.music.ui.MusicPlayerMessage.discardStored(plugin, guild);
+        fr.farmvivi.fluxcord.plugins.music.ui.MusicPlayerMessage.discardStored(plugin, guild);
+
+        verify(text, times(1)).deleteMessageById(7L);
     }
 }

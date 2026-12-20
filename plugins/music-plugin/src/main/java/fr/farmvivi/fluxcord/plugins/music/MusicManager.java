@@ -9,6 +9,7 @@ import fr.farmvivi.fluxcord.api.command.CommandContext;
 import fr.farmvivi.fluxcord.api.language.PluginLanguageAdapter;
 import fr.farmvivi.fluxcord.plugins.music.audio.AudioPlayerManager;
 import fr.farmvivi.fluxcord.plugins.music.player.MusicPlayer;
+import fr.farmvivi.fluxcord.plugins.music.ui.MusicPlayerMessage;
 import fr.farmvivi.fluxcord.plugins.music.playlist.Playlist;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
@@ -411,6 +412,7 @@ public class MusicManager {
     public void restoreAllStates(net.dv8tion.jda.api.JDA jda) {
         if (!plugin.isPersistenceEnabled()) {
             logger.info("Playback-state persistence is disabled; skipping restore");
+            jda.getGuilds().forEach(guild -> MusicPlayerMessage.discardStored(plugin, guild));
             return;
         }
         logger.info("Restoring music playback state for {} guild(s)...", jda.getGuilds().size());
@@ -419,6 +421,8 @@ public class MusicManager {
             try {
                 if (restoreState(guild)) {
                     restored++;
+                } else {
+                    MusicPlayerMessage.discardStored(plugin, guild);
                 }
             } catch (Exception e) {
                 logger.warn("Failed to restore state for guild {}", guild.getId(), e);

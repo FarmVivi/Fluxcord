@@ -3,6 +3,7 @@ package fr.farmvivi.fluxcord.plugins.music.ui;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import fr.farmvivi.fluxcord.api.language.PluginLanguageAdapter;
 import fr.farmvivi.fluxcord.api.storage.ScopedStorage;
+import fr.farmvivi.fluxcord.plugins.music.MusicPlugin;
 import fr.farmvivi.fluxcord.plugins.music.player.MusicPlayer;
 import fr.farmvivi.fluxcord.plugins.music.util.ProgressBar;
 import fr.farmvivi.fluxcord.plugins.music.utils.TimeParser;
@@ -105,6 +106,12 @@ public class MusicPlayerMessage {
         // scheduled nothing, so an update the throttle turned away was simply lost and the message sat
         // stale until the next unrelated event.
         updateTask = null;
+        if (musicPlayer.isRestoring()) {
+            // MEASURED, 2026-12-20: drawn before the bot was back in the channel with its track, the player
+            // looked finished, so the stored message id was erased. The message went on being updated until
+            // the next restart, which found no id and left it frozen. The end of the restore draws it.
+            return;
+        }
         long now = System.currentTimeMillis();
         if (now - lastUpdateTime < MIN_EDIT_INTERVAL_MS) {
             scheduleDelayedUpdate();
@@ -558,6 +565,31 @@ public class MusicPlayerMessage {
             return Long.parseLong(value);
         } catch (NumberFormatException e) {
             return null;
+        }
+    }
+
+    /**
+     * Deletes the player message of a guild where nothing is resumed after a restart.
+     *
+     * <p>MEASURED, 2026-12-20: music stopped, then the bot restarted before the auto-leave that deletes the
+     * message. No player was created, so nobody owned it, and it stayed there showing an old track with buttons
+     * that did nothing.
+     */
+    public static void discardStored(MusicPlugin plugin, Guild guild) {
+        ScopedStorage storage = plugin.getStorage().getGuildStorage(guild.getId());
+        Long message = parseIdOrNull(storage.get("player_messages.message_id", String.class).orElse(null));
+        Long channel = parseIdOrNull(storage.get("player_messages.channel_id", String.class).orElse(null));
+        if (message == null || channel == null) {
+            return;
+        }
+        storage.remove("player_messages.message_id");
+        storage.remove("player_messages.channel_id");
+        plugin.getStorage().saveAll();
+        MessageChannel where = guild.getTextChannelById(channel);
+        if (where != null) {
+            logger.debug("[{}] Nothing to resume; removing the old player message", guild.getName());
+            where.deleteMessageById(message).queue(null, failure -> logger.debug(
+                    "Could not delete the old player message in guild {}: {}", guild.getId(), failure.getMessage()));
         }
     }
 
