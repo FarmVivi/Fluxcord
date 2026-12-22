@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
-# Stop hook: refuse to end the turn while source files were edited after the last successful Maven run.
-# Second pass (stop_hook_active=true) always passes to avoid an infinite loop.
+# Stop hook: refuse to end the turn while sources changed since the start of the turn and no build covers them.
+# Second pass (stop_hook_active) always lets the turn end, to avoid an infinite loop.
 input=$(cat)
-if printf '%s' "$input" | grep -q '"stop_hook_active":true'; then
+. "$(dirname "$0")/lib.sh"
+id=$(session)
+base="$state/base-$id"
+[ -n "$id" ] && [ -f "$base" ] || exit 0
+now=$(snapshot)
+[ -n "$now" ] || exit 0
+if [ "$now" = "$(cat "$base")" ] || [ "$now" = "$(cat "$state/verified" 2>/dev/null)" ]; then
+  rm -f "$state/pending-$id"
   exit 0
 fi
-dir="${CLAUDE_PROJECT_DIR:-.}/.claude/state"
-[ -f "$dir/last-edit" ] || exit 0
-edit=$(cat "$dir/last-edit" 2>/dev/null || echo 0)
-build=$(cat "$dir/last-build" 2>/dev/null || echo 0)
-if [ "$edit" -gt "$build" ]; then
-  # JSON-escape backslashes (Windows paths) and quotes
-  files=$(sort -u "$dir/edited-files" 2>/dev/null | tail -n 15 | tr '\n' ' ' | sed 's/\\/\\\\/g; s/"/\\"/g')
-  printf '{"decision":"block","reason":"Source files were modified but no successful Maven build/test ran afterwards (%s). Run the /verify skill (at minimum `mvn -q -pl <module> -am compile`, ideally `mvn test -pl fluxcord-core`) and fix any failure before finishing. If the change truly needs no build (docs only), say so explicitly and touch .claude/state/last-build."}\n' "$files"
-  exit 2
-fi
-exit 0
+: > "$state/pending-$id"
+flag stop_hook_active && exit 0
+files=$(diff "$base" <(printf '%s\n' "$now") | sed -nE 's/^[<>] [0-9a-f]+ //p' | sort -u)
+{
+  echo "Sources changed and no successful Maven build or test covers their current content:"
+  printf '%s\n' "$files" | head -n 15 | sed 's/^/  /'
+  [ "$(printf '%s\n' "$files" | wc -l)" -gt 15 ] && echo "  ..."
+  echo "Run the /verify skill and fix any failure before finishing."
+  echo "If the build ran in the background or its output went to a file: bash .claude/hooks/mark-verified.sh <log file>"
+  echo "If the change truly needs no build, or is not yours, say so and run: bash .claude/hooks/mark-verified.sh --no-build-needed"
+} >&2
+exit 2

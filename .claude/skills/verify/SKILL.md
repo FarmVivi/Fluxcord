@@ -52,7 +52,7 @@ If a smoke run is impossible (no token, no network, another instance already run
 
 ## 4. Docs-only change
 
-If nothing under `src/`, `pom.xml` or resources changed, no build is needed: say so. The Stop hook ignores `.md` edits.
+If nothing under `src/`, `pom.xml` or resources changed, no build is needed: say so. The Stop hook only looks at the poms and `src/`. If it still blocks and no build is needed: `bash .claude/hooks/mark-verified.sh --no-build-needed`. After a background or redirected build, give it the log instead: `bash .claude/hooks/mark-verified.sh <log>`.
 
 ## Improvement loop (mandatory — see /skill-maintenance)
 Before ending a task where this skill was used: fix anything above that turned out wrong; add a dated one-liner to **Learnings** for anything that cost time (measured timings, flaky tests, needed flags); delete entries that no longer hold. Keep this file < 500 lines.
