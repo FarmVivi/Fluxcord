@@ -1613,3 +1613,16 @@ Five alerts, all on libraries that only come in through lavaplayer. Patched vers
 - **youtube-source tried and not taken:** commit 7e11ffa8 ("restore android vr playback") failed on 1 of 10 plays with a
   403 from ANDROID_VR; our pinned commit played 10 of 10 with the same clients. YouTube does play without login for
   many videos: the failure noted above depends on the video and on the clients asked.
+
+## 2026-12-22 — dependency round: H2, AWS SDK, Java image
+
+| Dependency | From | To | Impact |
+| --- | --- | --- | --- |
+| H2 (tests only) | 2.5.252 | 2.6.260 | Our upsert uses `ON DUPLICATE KEY UPDATE`, which this version touches (#4238); the storage tests pass |
+| AWS SDK | 2.61.4 | 2.61.5 | In the jars we ship, only the two classes holding the version string differ |
+| `eclipse-temurin:25.0.5.1_2-jre-noble` | `4d4dcd22` | `e1f57368` | Rebuilt image: same Java, same system packages |
+
+- **Not taken:** JDAVE 0.1.9 (Renovate #901), its fix MinnDevelopment/jdave#39 is still not merged. youtube-source has no new
+  release. JUnit 6.2.0-M1 and slf4j 2.1.0-alpha1 are pre-releases.
+- **Verified:** all modules build and their tests pass; the new jar starts in the new image with music-plugin, up to the
+  Discord login (fake token), then stops cleanly. Not tested: a real Discord connection, a real S3 server.

@@ -62,10 +62,10 @@
         <hikari.version>7.1.0</hikari.version>
         <mariadb.version>4.0.0</mariadb.version>
         <postgresql.version>42.7.15</postgresql.version>
-        <aws.sdk.version>2.61.4</aws.sdk.version>
+        <aws.sdk.version>2.61.5</aws.sdk.version>
         <junit.version>6.1.3</junit.version>
         <mockito.version>5.25.0</mockito.version>
-        <h2.version>2.5.252</h2.version>
+        <h2.version>2.6.260</h2.version>
     </properties>
 
     <!-- Repositories are queried in order and a 404 falls through to the next one.

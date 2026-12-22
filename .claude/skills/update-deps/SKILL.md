@@ -26,10 +26,11 @@ the "Dependency dashboard (Renovate)" issue. **An open bot PR is not the truth**
 target, or a version already on `develop`. Settle it with a fresh check:
 
 ```bash
-# Maven: root pom + modules (the youtube-source snapshot makes the versions plugin crash on music-plugin;
-# that dependency is tracked by hand, see "Pending upgrades")
+# Maven: root pom + modules, without music-plugin (its youtube-source snapshot makes the versions plugin crash)
 mvn -B org.codehaus.mojo:versions-maven-plugin:2.21.0:display-dependency-updates -DprocessDependencyManagement=true \
-  | grep -E -- "->"
+  -pl '!plugins/music-plugin' | grep -E -- "->"
+# music-plugin's own versions: <release> in maven-metadata.xml, on repo1.maven.org/maven2 (jsoup, rhino, org.json,
+# commons-io) and maven.lavalink.dev/releases (lavaplayer, lavasrc)
 # the plugin-updates goal prints a "minimum Maven version" grid, not updates: ignore it
 # GitHub Actions / upstream releases
 gh release list -R <owner/repo> --limit 5
@@ -169,7 +170,7 @@ Only document what was verified during the run. Say in the report whether the sk
 - **JDAVE 0.1.9 (Renovate #901): do not merge.** It bundles libdave 1.3.0, where `daveSessionProcessProposals`
   and `daveSessionProcessWelcome` lost their two recognized-user parameters; the Java binding is byte-identical
   to 0.1.8 and still passes them. Proven on Discord 2026-12-19: 202 `unrecognized user ID` errors, no audio
-  decrypted; 0.1.8 works in the same channel. Unblocked when a release contains MinnDevelopment/jdave#39 (tested on Discord, it works); then run `tools/voice-bench`.
+  decrypted; 0.1.8 works in the same channel. Unblocked when a release contains MinnDevelopment/jdave#39 (tested on Discord, it works; still open on 2026-12-22); then run `tools/voice-bench`.
 - **youtube-source**: master moved again by 2026-12-19. The Android VR fix (7e11ffa8) was tried on 2026-12-20 and refused:
   intermittent 403, while our pin played 10 of 10. An unfinished OAuth refactor marked 2.0.0 follows it. The two Maven artifacts use `2be8e542...-SNAPSHOT` for an unreleased fix.
   Renovate tracks stable GitHub releases through `.github/youtube-source-release.txt`. A PR changing that
@@ -181,6 +182,12 @@ Only document what was verified during the run. Say in the report whether the sk
 
 ## Learnings
 
+- 2026-12-22: **To prove a patch bump harmless, compare the jars**: the CRC of every `.class` in the old and new jars in
+  `~/.m2`. AWS SDK 2.61.4 -> 2.61.5 changed only its two version-string classes. Same idea for a new Docker digest under the
+  same tag: diff `dpkg-query -W` and `$JAVA_HOME/release` between the two images.
+- 2026-12-22: The weekly AWS group can keep a new AWS SDK version off the dashboard; the §0 check shows it.
+- 2026-12-22: The full build splits into two parallel halves, each in its own worktree: `-pl fluxcord-core -am` (73 s) and
+  `-pl '!fluxcord-core'` (115 s), 2 CPUs each. Compare `HEAD` before and after: another session may commit meanwhile.
 - 2026-12-20: **Security alerts on transitive libraries**: list them with `gh api repos/FarmVivi/Fluxcord/dependabot/alerts?state=open`,
   pin the patched version in the `dependencyManagement` of the module that pulls them. An advisory text can contradict
   its own "patched version": settle it with a `compare/<tag>...<fix commit>`. No test covers these libraries, so check that
