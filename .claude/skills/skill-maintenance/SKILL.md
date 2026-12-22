@@ -56,7 +56,7 @@ For each `.claude/skills/*/SKILL.md`:
 Report what changed.
 
 ## Learnings
-- 2026-09-19: Skills were created in bulk from a first code audit; expect inaccuracies — the first uses of each skill should be aggressive on step 1 (verify).
+- 2026-12-22: First audit. Entries written as stories ("was wrong, fixed, test added") were useless three months later; only the rule they led to was kept, in the body. Write the rule first. Entries also piled up under *Known issues*: new ones go under *Learnings*.
 
 ## Known issues / open questions
 - Decide whether learnings should be capped per skill (e.g. 20 lines) with overflow going to `reference.md`.

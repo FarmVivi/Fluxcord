@@ -10,6 +10,9 @@ paths:
 **If `suivi.md` exists next to this file, read it first: what is done and what is left, in the maintainer's language.
 It is local and must never be committed. Update it in the same turn as the work or the decision.**
 
+What was measured about the providers (Ollama, OpenAI, Google, Kokoro, SearxNG) and the flags they silently ignore is in
+[mesures.md](mesures.md): read it before changing a model, a provider or a request flag.
+
 ## 1. What it is for (validated by the maintainer, 2026-12-20)
 
 A **cheap** conversational agent in a Discord voice channel. Check every change against this list.

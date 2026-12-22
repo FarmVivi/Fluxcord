@@ -668,8 +668,9 @@ The memory, the persona, the mood and the tools are the same objects the turn-ba
 `ToolSource` was extracted for: the web and the memory behave identically whichever way the conversation is
 held, and nothing about who the bot is depends on the transport.
 
-**There is no wake word here.** Turn detection belongs to the service, so the bot hears everything said in the
-channel. That is a different social contract from the turn-based path and worth knowing before switching it on.
+**With `wake_locally: false` there is no wake word.** The session hears everything said in the channel from
+`/converse start` to `/converse stop`. That is a different social contract from the turn-based path and worth
+knowing before switching it off. With the default, the session only opens once the bot has been called by name.
 
 #### What running it against both services found
 

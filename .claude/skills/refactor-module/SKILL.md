@@ -22,6 +22,7 @@ Invoke the matching reference skill first: `fluxcord-plugin-system`, `fluxcord-c
 - Write (or extend) JUnit 5 + Mockito tests in `fluxcord-core/src/test` that pin the *current* observable behaviour you intend to keep. Run them green **before** touching production code.
 - If the current behaviour is a bug (e.g. resources not released), write the test for the *intended* behaviour, watch it fail, then fix.
 - Prefer testing through the `fluxcord-api` interfaces over internals so the test survives the refactor.
+- Patterns to copy: `AudioServiceImplTest` (Mockito on JDA `Guild`), `PluginConfigurationTest` (temp dirs), `FileDataStorageColdStartTest`, `PluginManagerTest` (whole plugin lifecycle with real fixture jars from `core/testing/PluginJars`; extend it rather than building a new fixture).
 
 ## 3. Change in small verified steps
 - One conceptual step at a time (extract class, rename, remove a duplicate path...). After each: `/verify` (at least the module tests).
@@ -53,7 +54,6 @@ Fix wrong statements above; add dated **Learnings** (what made a chantier slower
   rather than with a regex** - several arguments were themselves multi-line constructor calls, and a regex over
   that is how a refactor quietly corrupts a test. Evidence that nothing changed: the test count was identical on
   both sides.
-- 2026-09-19: Initial version. Existing tests to copy patterns from: `AudioServiceImplTest` (Mockito on JDA `Guild`), `PluginConfigurationTest` (temp dirs), `FileDataStorageColdStartTest`.
 
 ## Known issues / open questions
-- `PluginManagerTest` covers the plugin lifecycle end to end with real fixture jars (`core/testing/PluginJars`); extend it rather than building a new fixture.
+- None recorded.

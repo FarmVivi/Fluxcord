@@ -26,6 +26,7 @@ Docs and template were fixed on 2026-09-20 (E2); if a `@EventHandler` on a JDA e
 ## Gotchas
 - Cancellable: `event instanceof Cancellable`; `fireEvent` re-reads `isCancelled()` after each handler, so a later handler can un-cancel. `MONITOR` gets no special treatment (it can still cancel).
 - Registering the same listener object twice (even from another plugin) is refused with a warning.
+- On a hot path (audio frame, storage access, string retrieval, permission check), build the event only when `eventManager.hasListeners(X.class)` says somebody listens. `fireEvent` is already cheap without listeners, so rare events do not need the guard.
 - Events fired during `onLoad` (e.g. `PluginLoadingEvent`) can only be heard by plugins loaded earlier.
 - Intents: any JDA event needing a privileged intent (message content, members, presence) must be enabled on `getBuilder()` **before** connect, i.e. in `onPreEnable`.
 
@@ -36,10 +37,7 @@ Docs and template were fixed on 2026-09-20 (E2); if a `@EventHandler` on a JDA e
 Verify what you used against the code, fix or delete wrong lines, add dated **Learnings**, prune resolved **Known issues**. Keep < 300 lines.
 
 ## Learnings
-- 2026-09-19: Initial audit.
-- 2026-09-20: E1 done with the user: polymorphic dispatch + Bukkit `ignoreCancelled`. Handler storage was `EnumMap`+`ArrayList` mutated by `registerListener` while `fireEvent` copied it from other threads → now `ConcurrentHashMap`+`CopyOnWriteArrayList`. Walking a class hierarchy: `getSuperclass()` is `null` for interfaces and `ArrayDeque` rejects `null`.
-- 2026-09-20: `EventManager.hasListeners(Class)` (api default `true`, real answer in `SimpleEventManager`, hierarchy-aware). `fireEvent` already returns fast with no handler; the guard only saves *building* the event, so it is used on hot paths: audio frame (50/s), storage get/set/remove, `StringRetrievalEvent`, `PermissionCheckEvent`. Don't sprinkle it on rare events.
-- 2026-09-20 (E2): `DiscordAPI.addEventListeners(plugin, ...)`/`removeEventListeners(plugin)` + `AbstractPlugin.addDiscordListeners(...)`; the example/ai-audio plugins had `@EventHandler` on JDA events that never fired (fixed); `AudioExamplePlugin` never registered its Fluxcord handlers either (now `eventManager.registerListener(this, this)`).
+- None newer than the body.
 
 ## Known issues / open questions
-- Unbounded async pool with no naming/metrics; consider virtual threads (Java 25).
+- Unbounded async pool with no metrics; consider virtual threads (Java 25).

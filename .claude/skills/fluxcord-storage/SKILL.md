@@ -29,9 +29,11 @@ paths:
 - `saveAll()` is called by `PluginManager.reloadPlugins()` before disabling; the shutdown path relies on `dataStorageManager.close()` in `FluxcordRuntime.stop()`, which stops the debouncers before the final save. A JVM *kill* (not a clean shutdown) between debounce ticks still loses the last writes (FILE backend).
 - Scope strings are built by string concatenation in several places (`StorageKey` factories, adapters, `SimplePermissionManager`); grep before renaming a scope format — stored data would become unreachable.
 - Changing backend FILE → DB does **not** migrate existing data; there is no migration tool.
+- FILE backend: the `AbstractDataStorage` cache of a scope *is* what gets saved. `loadScopeData` reads the file only when the scope has no cache entry, so nothing may create that entry before the load: `set` once did, and the next save wiped the other keys of the guild.
+- `close()` and `doClear` stop the scope's `Debouncer` before touching the file; otherwise two writers truncate the same `data.json`, or a deleted file comes back. `Debouncer` tracks the running task itself because `FutureTask.cancel(false)` reports success while the task is still running.
 
 ## Testing
-- Existing: `AbstractDataStorageTest` (fake backend, 13), `FileDataStorageTest` (9), `FileDataStorageColdStartTest`, `SqlDialectTest`, `ScopedStorageTest` (scope formats, plugin prefixing, binary paths — the on-disk layout contract), `StorageJsonTest`, `DatabaseDataStorageTest` (H2 `MODE=MySQL`, in-memory, a second instance on the same URL gives cold reads). `FileBinaryStorageTest` (6), `S3BinaryStorageTest` (13, mocked SDK). Missing: fallback path of the factories.
+- Existing: `AbstractDataStorageTest` (fake backend, 13), `FileDataStorageTest` (9), `FileDataStorageColdStartTest`, `SqlDialectTest`, `ScopedStorageTest` (scope formats, plugin prefixing, binary paths — the on-disk layout contract), `StorageJsonTest`, `DatabaseDataStorageTest` (H2 `MODE=MySQL`, in-memory, a second instance on the same URL gives cold reads). `FileBinaryStorageTest` (6), `S3BinaryStorageTest` (13, mocked SDK).
 - H2 does **not** emulate PostgreSQL `INSERT ... ON CONFLICT DO UPDATE` (syntax error in `MODE=PostgreSQL`), so the PostgreSQL upsert is only pinned as text; verify against a real server via the dev bot when touching `SqlDialect`.
 - For file storage tests use `@TempDir` and a tiny `saveDebounceMs`.
 
@@ -39,18 +41,7 @@ paths:
 Verify what you used against the code, fix or delete wrong lines, add dated **Learnings**, prune resolved **Known issues**. Keep < 300 lines.
 
 ## Learnings
-- 2026-09-19: Initial audit.
-- 2026-09-20: `FileDataStorage` writes are debounced via `core/util/Debouncer` (one single-thread scheduler per scope, daemon threads). `close()` must stop the debouncers (cancel pending + await in-flight, `Debouncer.cancelAndAwait`) **before** the synchronous `save()`, otherwise two `FileWriter`s truncate the same `data.json` concurrently and the next reader sees an empty scope. Was the cause of `FileDataStorageColdStartTest` failing only in the full suite; fixed 2026-09-20.
-- 2026-09-20 (later): the first `cancelAndAwait` was wrong — `FutureTask.cancel(false)` returns true and `isCancelled()` while the task is *running* (state stays NEW during run), so it never waited. The Debouncer now tracks `running` + a generation counter under its own monitor; `DebouncerTest` covers pending-cancel, in-flight wait and daemon threads.
-- 2026-09-20: `AbstractDataStorage.cache` is shared with `FileDataStorage.loadScopeData` (same map instance per scope): the cache *is* the on-disk data model for the FILE backend, so mutating it mutates what gets saved.
-- 2026-09-20: **Data-loss bug fixed**: `AbstractDataStorage.set` created the scope's cache entry *before* `doSet`, so on a cold scope `FileDataStorage.loadScopeData` saw a non-null (empty) cache and never read the file — the next save wrote only the new key (e.g. saving `music.state` after a restart wiped `commands.prefix` of that guild). Also: removing the last key was never persisted (`saveScopeData` skipped empty maps), and a corrupt `data.json` threw `JsonSyntaxException` on every access (only `IOException` was caught).
-
-- 2026-09-20 (S1/S2): managers are interfaces; the 16 scoped-view classes were deleted in favour of `ScopedStorage`/`ScopedBinaryStorage` (`namespaced(id)` composes prefixes: `a.b.key`). Plugins that referenced `PluginGuildStorage` & co must switch to `ScopedStorage` (music plugin done). Tests for the storage layer live in `fluxcord-core` — `fluxcord-api` has no test module.
-
-- 2026-09-20 (S3/S4): the number model changed from Gson's default (`Double` for every JSON number on untyped reads) to `LONG_OR_DOUBLE`; typed reads were never affected. `PlaybackState.fromMap` already used `instanceof Number`.
-
-- 2026-09-20: `FileDataStorage.doClear` now shuts down the scope's `Debouncer` first — a pending/in-flight debounced write raced the delete (`delete()` false on Windows while the writer holds the file, or the scope file reappearing after `clear`). Showed up as a flaky `FileDataStorageTest.clearDeletesTheScopeOnDiskAndInMemory`.
-
-- 2026-09-20 (coverage pass): S3 uploads had never worked (`RequestBody.fromInputStream(is, -1)` rejects the unknown length; the error was logged on a background thread and `saveFile` still returned true). Found only because the class was 0 % covered.
+- None newer than the body.
 
 ## Known issues / open questions
+- The `fallback` path of the two factories has no test.

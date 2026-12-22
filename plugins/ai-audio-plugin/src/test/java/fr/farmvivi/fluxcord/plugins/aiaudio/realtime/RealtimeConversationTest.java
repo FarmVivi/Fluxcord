@@ -30,8 +30,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * <p>The socket is replaced by a recording {@link RealtimeLink}, so everything that matters is observable:
  * whether the bot shuts up when somebody talks over it, whether a tool result goes back with the right id,
  * whether a turn is attributed to the person who actually said it, and whether a broken connection is reported
- * once. What this cannot show is that OpenAI sends these events under these names — that is
- * {@link RealtimeProtocolTest}'s subject, and it is unverified against the real service either way.
+ * once. What this cannot show is that the services send these events under these names: the frames are
+ * {@link RealtimeProtocolTest}'s subject, and the names were confirmed by running both services (see the README).
  */
 class RealtimeConversationTest {
 

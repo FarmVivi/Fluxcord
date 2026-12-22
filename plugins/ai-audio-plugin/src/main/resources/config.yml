@@ -238,10 +238,10 @@ conversation:
   # decides itself when somebody has finished talking, so the bot can start answering before the sentence
   # ends - and you can cut it off mid-word, which the turn-based path cannot do.
   #
-  # Two things to know before switching this on. There is no wake word here: the bot hears everything said
-  # in the channel, because turn detection is the service's job and not this plugin's. And the whole path
-  # is UNVERIFIED against the real service - the frames are built from the published event names and
-  # covered by tests on this side only, so nobody has yet watched it work end to end.
+  # Who hears what depends on wake_locally below. On (the default), the service only gets something once the
+  # bot has been called by its name. Off, it hears everything said in the channel for as long as the
+  # conversation lasts, and all of it is billed. Both services were run for real: see the README for what
+  # that found and for the little that is still unverified.
   #
   # Hosted only today: no self-hosted server speaks this protocol. It needs both a url and an api_key, and
   # stays off unless it has them.

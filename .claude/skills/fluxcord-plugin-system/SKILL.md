@@ -34,23 +34,19 @@ Shutdown: `close()` = `preDisablePlugins()` → `disablePlugins()` → `postDisa
 - `reloadPlugins()` (all) disconnects and reconnects JDA; it relies on `DiscordAPI.connect()` being re-entrant.
 - Plugin classloader is closed on reload/shutdown; any thread or directly added JDA listener the plugin left behind keeps the old classes alive (leak + `ClassCastException` on reload). `releaseResources` removes JDA listeners added with `addDiscordListeners`; one added straight to the builder or to `JDA` is the plugin's to remove in `onDisable`.
 - `PluginContext` no longer exposes the shared `LanguageManager`/`DataStorageManager`/`BinaryStorageManager`/`PermissionManager`/`CommandService` (removed 2026-09-20 after P5); it keeps `EventManager`, `DiscordAPI`, `AudioService`, `Configuration`, `PluginLoader` and the five scoped views. Escape hatches: `getCommands().getCommandService()`, `getLanguage().getLanguageManager()`. `AbstractPlugin` fields are down to `context`, `logger`, `eventManager`, `discordAPI`; its scoped getters are named like the context's (`getCommands()` …, the old `getPluginXxx()` names are gone).
-- `PluginConfiguration` ignores the manager'"'"'s `pluginsFolder`: it resolves `plugins/<id>/config.yml` from `-Dplugins.dir` / `DISCORD_PLUGINS_DIR` / cwd `plugins`, while `PluginContext.getDataFolder()` uses the manager'"'"'s folder. Same place only because `Fluxcord` passes `new File("plugins")`.
+- `PluginConfiguration` ignores the manager's `pluginsFolder`: it resolves `plugins/<id>/config.yml` from `-Dplugins.dir` / `DISCORD_PLUGINS_DIR` / cwd `plugins`, while `PluginContext.getDataFolder()` uses the manager's folder. Same place only because `Fluxcord` passes `new File("plugins")`.
 - `System.exit` is never called here (only in `Fluxcord`); errors are logged and the plugin goes `ERROR`. Check the log line `Plugin loading complete: X loaded successfully, Y failed`.
 
 ## Testing
 - Covered: `PluginConfigurationTest`, `PluginDescriptorTest`, `DependencyResolverTest`, `PluginClassLoaderTest`, **`PluginManagerTest`** (11: boot phases, dependency order, missing dep, bad jars, phase failure → ERROR, lifecycle events, veto, reload, shutdown order). Fixtures in `core/testing`: `PluginJars.plugin(dir, id, extraYaml)` builds a real jar whose main is `com.example.fixture.FixturePlugin` (extends `AbstractPlugin`), and `PluginCalls` records phases — it lives in a **core** package so the child loader shares it (a fixture-package recorder would be a different class per loader). `-Dfixture.fail=id:phase` makes a phase throw. Tests must set `plugins.dir` (see gotcha below).
 - Smoke: `/verify --smoke` with the example plugins (`examples/plugins/*`) copied into `fluxcord-core/run/plugins/`.
+- Fixture classes must live outside `fr.farmvivi.fluxcord.{api,core}`, which are always parent-loaded. Reading a jar resource through `url.openStream()` caches the `JarFile` and keeps the jar locked on Windows: use `setUseCaches(false)`.
 
 ## Improvement loop (mandatory — see /skill-maintenance)
 Verify what you used against the code, fix or delete wrong lines, add dated **Learnings**, prune resolved **Known issues**. Keep < 300 lines.
 
 ## Learnings
-- 2026-09-19: Initial audit. Line numbers intentionally omitted (file will move a lot during the P1 chantier); grep method names instead.
-- 2026-09-20: `DependencyResolver` returned the load order reversed (post-order DFS already yields dependencies first; the `Collections.reverse` was wrong) and iterated a `HashMap` (non-deterministic). Fixed + `DependencyResolverTest`. Nothing noticed it because no shipped plugin declares a dependency.
-- 2026-09-20: `PluginClassLoaderTest` builds a real jar in a `@TempDir` by copying bytecode of classes from the test classpath (`com.example.fixture.SamplePluginClass`); fixture classes must live outside `fr.farmvivi.fluxcord.{api,core}` or they are parent-first by design. Reading resources through `url.openStream()` caches the `JarFile` and locks the jar on Windows even after `close()` — use `setUseCaches(false)`.
-- 2026-09-20 (T1): `PluginManagerTest` confirmed and fixed: `reloadPlugin` stored the new instance under `getName()` (so `getPlugin(id)` was null after a reload and a second entry appeared), and `loadPlugin` left the class loader open when the main class failed to load (jar locked on Windows). Both fixed.
-
-- 2026-09-20 (P4/P5): a dependant of a failed plugin used to be enabled anyway (and a dependant of a plugin that failed to *load* was loaded too); `markFailed` cascades now. Adapters (`PluginLanguageAdapter`, `PluginDataStorageAdapter`, `PluginBinaryStorageAdapter`) got `(pluginId, …)` constructors because the context is built before `onLoad`.
+- None newer than the body.
 
 ## Known issues / open questions
-- P3 done except the fail-fast on bundled api classes (now harmless).
+- A plugin jar that bundles api classes is accepted silently; harmless, since the api is parent-loaded.
