@@ -137,7 +137,7 @@ service's hidden thinking 0.1 to 0.27, voice spoken 0.13.
 - **Thinking cannot be switched off**: 224 to 608 tokens per answer, billed as text, at the lowest level (`MINIMAL`).
 - **The cache never helps us**: 0 cached token in every answer. Google says it needs 4,096 tokens and always recomputes
   the last 2,050; our sessions are around 2,000. Growing them to reach it would cost more than it saves.
-- Paid tests: a few sessions are fine, say what they cost. Anything bigger needs the maintainer's agreement first.
+- Paid tests: estimate the cost of the whole series first. Up to 10 cents, run it and say what it cost; above, or if it cannot be estimated, ask the maintainer first. Prefer free local tests.
 - Figures: `VoiceMetrics`, totals per server and channel in `/metrics`, the person in the log line only.
 
 ## 7. Testing: unit tests are not enough

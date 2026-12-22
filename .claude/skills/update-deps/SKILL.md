@@ -17,7 +17,7 @@ than merely make it compile.
   default compiles, often passes the tests, and breaks in production (mariadb 4.0.0 turning TLS on is the
   example in this repo).
 
-One dependency at a time, end to end. Commit or push only when Victor asks (CLAUDE.md).
+One dependency at a time, end to end. Commit or push only when Victor asks.
 
 ## 0. Find what is really outdated
 

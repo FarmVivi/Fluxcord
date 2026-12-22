@@ -18,16 +18,7 @@ paths:
 - `unregisterAll(plugin)` is called by `PluginManager` on disable; `shutdown()` stops the executor.
 
 ## Bus 2: JDA events
-`SimpleEventManager.registerListener` **ignores** methods whose parameter isn't an api `Event` (warning "does not have exactly one parameter / is not an Event"). To receive Discord events a plugin registers a `net.dv8tion.jda.api.hooks.ListenerAdapter`:
-```java
-// onEnable (pre-connect): goes on the builder, JDA picks it up at connect
-getContext().getDiscordAPI().getBuilder().addEventListeners(listener);
-// hot-reload case: JDA already connected
-JDA jda = getContext().getDiscordAPI().getJDA();
-if (jda != null) jda.addEventListener(listener);
-// onDisable: remove it, or the old classloader leaks and events hit dead code
-if (jda != null) jda.removeEventListener(listener);
-```
+`SimpleEventManager.registerListener` **ignores** methods whose parameter isn't an api `Event` (warning "does not have exactly one parameter / is not an Event"). To receive Discord events a plugin passes a `net.dv8tion.jda.api.hooks.ListenerAdapter` to `AbstractPlugin.addDiscordListeners(listener)` in `onEnable`. It goes on the builder and, when JDA is already up, on the live JDA; the core removes it on disable or reload.
 Reference implementation: `plugins/music-plugin/.../MusicPlugin.java` (`onEnable`, button/modal/ready/voice listeners). The core itself uses this bus for commands (`core/command/listener/CommandListener`).
 
 Docs and template were fixed on 2026-09-20 (E2); if a `@EventHandler` on a JDA event type reappears anywhere, it is wrong.

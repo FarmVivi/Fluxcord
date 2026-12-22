@@ -19,10 +19,10 @@ Engine internals: `fluxcord-plugin-system`. This skill is the plugin author's vi
 3. Main class `extends AbstractPlugin`. Hooks and what belongs where:
    - `onLoad(ctx)` — call `super.onLoad(ctx)` first (it wires `logger`, services, adapters, creates the data folder). Read config only.
    - `onPreEnable()` — register permissions (`getPermissions().registerPermission(new SimplePermission("<id>.node", desc, PermissionDefault.X))`), add JDA intents/listeners on `getContext().getDiscordAPI().getBuilder()` (JDA not connected yet at boot).
-   - `onEnable()` — register commands (`commandService.registerCommand(this, b -> b.name(...)...)` or `getCommands().registerCommand(...)`), register Fluxcord event listeners (`eventManager.registerListener(obj, this)`) and Discord listeners with `addDiscordListeners(listenerAdapter...)` (handles pre/post-connect and is auto-removed on disable).
+   - `onEnable()` — register commands (`getCommands().registerCommand(b -> b.name(...)...)`), register Fluxcord event listeners (`eventManager.registerListener(obj, this)`) and Discord listeners with `addDiscordListeners(listenerAdapter...)` (handles pre/post-connect and is auto-removed on disable).
    - `onPostEnable()` — cross-plugin integration (other plugins are enabled now).
-   - `onPreDisable/onDisable/onPostDisable()` — stop threads/schedulers, `jda.removeEventListener(...)`, close audio (`audioService.deregisterSendHandler`), save data. The core unregisters your commands/permissions/internal listeners only on the single-plugin disable path; don't rely on it (see engine skill).
-4. Services available as protected fields after `onLoad`: `logger`, `eventManager`, `discordAPI`, `configuration` (plugin `config.yml`), `dataFolder`, `languageManager`, `dataStorageManager`, `binaryStorageManager`, `permissionManager`, `audioService`, `commandService`. Prefer the namespaced adapters: `getCommands()`, `getPermissions()`, `getLanguage()`, `getStorage()`, `getBinaryStorage()`.
+   - `onPreDisable/onDisable/onPostDisable()` — stop threads/schedulers and save data. On disable, reload and shutdown the core releases what the plugin registered: Fluxcord listeners, listeners added with `addDiscordListeners`, permissions, audio, commands and metrics (`PluginManager.releaseResources`).
+4. Protected fields after `onLoad`: `context`, `logger`, `eventManager`, `discordAPI`. The rest goes through getters: `getConfiguration()`, `getDataFolder()`, `getCommands()`, `getPermissions()`, `getLanguage()`, `getStorage()`, `getBinaryStorage()`, `getMetrics()`, and `getContext().getAudioService()`.
 
 ## Strings, config, data
 - Texts: `src/main/resources/lang/en-US.yml` (+ `fr-FR.yml`), used through `getLanguage().getString("key", args)`; runtime overrides in `plugins/<id>/lang/`. See `fluxcord-i18n`.
@@ -32,7 +32,7 @@ Engine internals: `fluxcord-plugin-system`. This skill is the plugin author's vi
 - Numbers for a dashboard: `getMetrics().counter/gauge/histogram(...)`, prefixed and released by the core. Labels from a short list only (server, command, outcome), never a user or a title; that goes in a log line with `logger.atInfo().addKeyValue(...)`. See `docs/observability.md`.
 
 ## Maven rules (classloader consequences)
-- `fluxcord-api`, `JDA`, `slf4j-api` → `<scope>provided</scope>`. They are loaded by the core. (`plugin-template/pom.xml` currently says `compile` for `fluxcord-api` — harmless while the template isn't shaded, but wrong; and `fr.farmvivi.fluxcord.api` is **not** in `PluginClassLoader.CORE_PACKAGES`, so a plugin jar that bundles api classes would load its own copy child-first and fail with `ClassCastException`/`LinkageError`. Plan item P3.)
+- `fluxcord-api`, `JDA`, `slf4j-api` → `<scope>provided</scope>`. They are loaded by the core.
 - Anything else you need at runtime must be **shaded into the plugin jar and relocated** (child-first loader, no shared lib folder): pattern in `plugins/music-plugin/pom.xml` (`maven-shade-plugin`, relocations `dev.arbjerg` → `fr.farmvivi.fluxcord.shaded.dev.arbjerg`, ...). Libraries in `CORE_PACKAGES` (gson, snakeyaml, HikariCP, AWS SDK, slf4j, JDA) come from the core and must not be shaded.
 - Output jar goes to `plugins/` of the runtime dir (`fluxcord-core/run/plugins/` in dev). Built jars are git-ignored.
 
@@ -45,13 +45,11 @@ Engine internals: `fluxcord-plugin-system`. This skill is the plugin author's vi
 - `plugins/music-plugin` — the most complete (commands, permissions, JDA listeners, audio, i18n, buttons/modals).
 - `examples/plugins/plugin-example-commands` — command API tour (options, subcommands, replies).
 - `examples/plugins/plugin-example-audio` — send/receive handlers, priority ducking.
-- `plugins/ai-audio-plugin` — a stub (TODOs only); don't copy patterns from it.
+- `plugins/ai-audio-plugin` — the voice agent (speech, transcription, conversation, tools, memory); see `fluxcord-ai-voice`.
 - Docs: `docs/plugin-development.md`, `docs/commands.md`, `docs/audio-api.md`, `docs/plugins/*` (event sections fixed 2026-09-20).
 
 ## Improvement loop (mandatory — see /skill-maintenance)
 Verify what you used against the code, fix or delete wrong lines, add dated **Learnings**, prune resolved **Known issues**. Keep < 300 lines.
-
-- 2026-09-20 (P5): `PluginContext` now also offers the plugin-scoped views directly (`getCommands()`, `getPermissions()`, `getLanguage()`, `getStorage()`, `getBinaryStorage()`); `AbstractPlugin.getPlugin*()` return the same instances. Plugins that don't extend `AbstractPlugin` can use them instead of rebuilding adapters.
 
 ## Learnings
 - 2026-09-19: Initial audit.
@@ -104,8 +102,6 @@ lifecycle hooks, and replay the captured `Consumer<CommandBuilder>` against a re
 `CommandBuilder` mock to assert names, options, cooldowns and permissions.
 
 ## Known issues / open questions
-- P3: add `fr.farmvivi.fluxcord.api` to `CORE_PACKAGES`; fix template scope; consider failing fast in `loadPlugin` when a plugin jar contains `fr/farmvivi/fluxcord/api/` classes.
-- No helper for "register a JDA listener bound to this plugin" — every plugin re-implements the builder/JDA dual registration and often forgets removal.
 
 - 2026-09-26 (ai-audio-plugin): two more entries for the audit checklist above, both found in a plugin that had already been through it once.
   - **Dependencies declared, shaded, relocated and never imported.** ai-audio bundled okhttp (+okio) and a relocated Gson without a single line using either; `grep -rn "okhttp\|com.google.gson" src` returned nothing. Worse, relocating Gson is wrong whatever the usage: it is in `PluginClassLoader.CORE_PACKAGES`, so the parent copy always wins and the bundled one is dead weight. With both gone the shade plugin had nothing left to do and went too. **Check what a plugin pom bundles against what its sources import**, and prefer the JDK (`java.net.http`) over adding a client to shade.

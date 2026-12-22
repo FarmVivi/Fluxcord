@@ -11,7 +11,7 @@ State of the code (2026-09): v3 was largely generated with Codex and never fully
 ## How to work in this repo
 
 1. **Verify every change.** A change is not done until it compiled and the relevant tests passed (`/verify`). For behaviour that tests can't reach (plugin loading, JDA wiring, command sync, storage backends, audio), do a smoke run and quote what the log showed. Report failures as failures. A Stop hook (`.claude/hooks/check-verified.sh`) blocks ending a turn while source files were edited after the last successful Maven run.
-2. **Ask when unsure — it is expected, not a weakness.** Use `AskUserQuestion` whenever a decision is the user's (API breaks, deleting a feature, naming, adding a dependency, scope of a chantier, anything with two reasonable designs) or when information is missing (token, environment, intended behaviour). Prefer one question with concrete options over guessing and redoing work.
+2. **Decide when the best option is clear; ask when it is not.** Think the options through first. If one is clearly best, take it and say so in the final message. If several remain and you cannot settle it, use `AskUserQuestion` with the possible approaches and the one you recommend. Also ask when information is missing (token, environment, intended behaviour).
 3. **Use and maintain the project skills** in `.claude/skills/` (see below). Load the matching `fluxcord-*` skill before touching a subsystem; run its improvement loop before finishing.
 4. **Small, verified steps.** Refactors go through `/refactor-module`: characterization tests first, one conceptual change at a time, plan updated at the end.
 5. Don't fix unrelated things silently: list them in `docs/refactoring-plan.md` or tell the user.
@@ -39,7 +39,7 @@ Skills are this project's "experts". Each `SKILL.md` is the owner of one system 
 
 Reference skills auto-load through their `paths:` when you edit matching files; you can also invoke them explicitly. **The improvement loop** (in every skill, protocol in `/skill-maintenance`): after using a skill, (1) fix any statement the code contradicted, (2) append dated learnings a future session would need, (3) delete what is resolved or stale, (4) keep it short. Create a new skill (`.claude/skills/<name>/SKILL.md`) when a system or recurring workflow has no owner; don't duplicate CLAUDE.md in skills — CLAUDE.md is the map, skills hold the depth.
 
-Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): `PostToolUse` marks source edits and successful Maven runs in `.claude/state/` (git-ignored); `Stop` blocks the turn if edits are unverified. Docs-only turns: `touch .claude/state/last-build`.
+Hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): `PostToolUse` marks source edits and successful Maven runs in `.claude/state/` (git-ignored); `Stop` blocks the turn if edits are unverified. Edits to `.md` files do not trigger it.
 
 Subagents: use the built-in `Explore` agent for wide read-only searches; there are no custom agents in `.claude/agents/` yet — add one only for a repeatable role (e.g. a reviewer with a fixed checklist), and document it here.
 
@@ -57,7 +57,7 @@ mvn test -pl fluxcord-core -Dtest='SqlDialectTest#someMethod'  # single test met
 mvn -B verify -Psonar -DskipTests           # SonarCloud analysis (skipped by default)
 ```
 
-Tests are JUnit 5 + Mockito, and live almost entirely in `fluxcord-core/src/test`.
+Tests are JUnit 5 + Mockito, and live in each module's `src/test` (most are in `fluxcord-core` and the two first-party plugins).
 
 ### Running locally
 
@@ -99,7 +99,7 @@ Versions of all dependencies are pinned in the root `pom.xml` `<dependencyManage
 ### Plugin system (`core/plugin`)
 
 - Plugins are jars in `plugins/` containing a `plugin.yml` (`id`, `name`, `version`, `main`, `dependencies`, `soft-dependencies`). `PluginDescriptor` parses it; `DependencyResolver` topologically sorts by hard/soft deps.
-- Each plugin gets its own `PluginClassLoader` (child-first for classes and resources, **except** `CORE_PACKAGES` — `fr.farmvivi.fluxcord.core`, `org.slf4j`, `net.dv8tion.jda.api`, snakeyaml, gson, HikariCP, AWS SDK — which are always parent-loaded). Consequence: plugin poms mark `fluxcord-api`, `JDA`, `slf4j-api` as `provided`, and shade+relocate everything else they bundle (see `plugins/music-plugin/pom.xml` for the lavaplayer relocation pattern).
+- Each plugin gets its own `PluginClassLoader` (child-first for classes and resources, **except** `CORE_PACKAGES` — `fr.farmvivi.fluxcord.api`, `fr.farmvivi.fluxcord.core`, `org.slf4j`, `net.dv8tion.jda.api`, snakeyaml, gson, HikariCP, AWS SDK — which are always parent-loaded). Consequence: plugin poms mark `fluxcord-api`, `JDA`, `slf4j-api` as `provided`, and shade+relocate everything else they bundle (see `plugins/music-plugin/pom.xml` for the lavaplayer relocation pattern).
 - Lifecycle: `DISCOVERED → LOADED → PRE_ENABLING → ENABLING → POST_ENABLING → ENABLED → ... → DISABLED`. `Plugin` exposes `onLoad(PluginContext)`, `onPreEnable`, `onEnable`, `onPostEnable`, `onPreDisable`, `onDisable`, `onPostDisable`. Register permissions in `onPreEnable`, commands/listeners in `onEnable`, cross-plugin integration in `onPostEnable`.
 - `AbstractPlugin` is what real plugins extend; `PluginContext` (P5) hands out the plugin-scoped views `getCommands()`, `getPermissions()`, `getLanguage()`, `getStorage()`, `getBinaryStorage()` (namespaced by plugin id) and `AbstractPlugin` exposes the same instances with the same names. The shared managers are only reachable through the adapters (`getCommands().getCommandService()`, `getLanguage().getLanguageManager()`) when a plugin must leave its scope.
 - Plugin data lives in `plugins/<id>/` (config.yml, lang/, data). `PluginConfiguration` copies the default `config.yml` from the jar on first run and supports plugin-driven migration via `config_version` + `ConfigurableMigrationPlugin` / `Plugin.getMigrationClass()`.
@@ -107,11 +107,11 @@ Versions of all dependencies are pinned in the root `pom.xml` `<dependencyManage
 
 ### Events — two separate buses
 
-`SimpleEventManager` (`@EventHandler` methods) only dispatches subclasses of `fr.farmvivi.fluxcord.api.event.Event` (plugin/storage/permission/language/audio/command events). It **ignores raw JDA event types** with a warning. For Discord events, plugins register a JDA `ListenerAdapter` directly: `getContext().getDiscordAPI().getBuilder().addEventListeners(...)` pre-connect, and also `getJDA().addEventListener(...)` if JDA is already up (hot-reload case) — see `MusicPlugin.onEnable`. Some docs/template snippets show `@EventHandler` on `MessageReceivedEvent`; that path does not work.
+`SimpleEventManager` (`@EventHandler` methods) only dispatches subclasses of `fr.farmvivi.fluxcord.api.event.Event` (plugin/storage/permission/language/audio/command events). It **ignores raw JDA event types** with a warning. For Discord events, plugins pass a JDA `ListenerAdapter` to `addDiscordListeners(...)` (`AbstractPlugin`), which works before and after the connection and is undone by the core on disable or reload; see `MusicPlugin.onEnable`. `@EventHandler` on a JDA event such as `MessageReceivedEvent` never fires.
 
 ### Commands (`api/command`, `core/command`)
 
-One `Command` model serves slash, text-prefix and console invocations. `SimpleCommandService` owns a `SimpleCommandRegistry`, parsers (`SlashCommandParser`, `TextCommandParser`, `ConsoleCommandParser`), a `CommandListener` on JDA, cooldowns and metrics. Plugins build commands via `CommandBuilder` (`commandService.registerCommand(plugin, builder -> ...)`) and receive a `CommandContext` in `execute`. Built-in system commands (`help`, `version`, `shutdown`) live in `core/command/system` and are toggled from `commands.system.*` in config. Per-guild prefixes are persisted through `DataStorageManager`.
+One `Command` model serves slash, text-prefix and console invocations. `SimpleCommandService` owns a `SimpleCommandRegistry`, parsers (`SlashCommandParser`, `TextCommandParser`, `ConsoleCommandParser`), a `CommandListener` on JDA, cooldowns and metrics. Plugins build commands via `CommandBuilder` (`commandService.registerCommand(plugin, builder -> ...)`) and receive a `CommandContext` in `execute`. Built-in system commands (`help`, `version`, `shutdown`, `perm`, `leave`) live in `core/command/system` and are toggled from `commands.system.*` in config. Per-guild prefixes are persisted through `DataStorageManager`.
 
 ### Storage
 
@@ -124,7 +124,7 @@ JDA voice requires a DAVE (E2EE) implementation since 2026-03-01. `JDADiscordAPI
 ## Conventions worth knowing
 
 - Log/comment language is mixed French/English; user-facing strings go through `lang/*.yml` (i18n), not literals.
-- Every module shipping `lang/*.yml` has a `LanguageFilesTest` guarding three traps that each cost a real bug: a key YAML 1.1 resolves as a non-string (an unquoted `off` becomes `false`), a key present in one locale only, and a lone apostrophe in a value taking `{0}` arguments (MessageFormat then eats the placeholder). Copy that test into any new module. `PluginLanguageAdapter` also logs a `WARN` for every lookup that misses, so a smoke log grepped for `no translation for` is the quickest i18n audit.
+- Every module shipping `lang/*.yml` has a `LanguageFilesTest` guarding three traps that each cost a real bug: a key YAML 1.1 resolves as a non-string (an unquoted `off` becomes `false`), a key present in one locale only, and a lone apostrophe in a value taking `{0}` arguments (`SimpleLanguageManager` now doubles it before formatting; the tests keep the convention). Copy that test into any new module. `PluginLanguageAdapter` also logs a `WARN` for every lookup that misses, so a smoke log grepped for `no translation for` is the quickest i18n audit.
 - `Fluxcord.PRODUCTION` is derived from whether the version ends in `-SNAPSHOT`.
 - Dependency updates come from Renovate (`.github/renovate.json5`, dashboard issue "Dependency dashboard (Renovate)"; Dependabot version updates were removed 2026-11-07). Every bump goes through `/update-deps`: changelog of each intermediate version, impact on real usage, no automerge.
 - `*.jar` under `plugins/` and `fluxcord-core/run/` are git-ignored — never commit built plugins or a local config with a token.
