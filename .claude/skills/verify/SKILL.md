@@ -7,7 +7,7 @@ allowed-tools: Bash(mvn *) Bash(java -jar *) Bash(./build.sh *) Bash(cat *) Bash
 
 # Verify a change (Fluxcord)
 
-Rule from CLAUDE.md: **every source change is verified before the task is reported done**. A change that was not compiled and tested is not done. Report the real result, including failures.
+Rule from AGENTS.md: **every source change is verified before the task is reported done**. A change that was not compiled and tested is not done. Report the real result, including failures.
 
 ## 1. Pick the scope
 
@@ -58,7 +58,7 @@ If nothing under `src/`, `pom.xml` or resources changed, no build is needed: say
 Before ending a task where this skill was used: fix anything above that turned out wrong; add a dated one-liner to **Learnings** for anything that cost time (measured timings, flaky tests, needed flags); delete entries that no longer hold. Keep this file < 500 lines.
 
 ## Learnings
-- 2026-09-19: Initial version; commands taken from CLAUDE.md / root pom (`defaultGoal` = `clean package`).
+- 2026-09-19: Initial version; commands taken from AGENTS.md / root pom (`defaultGoal` = `clean package`).
 - 2026-09-20: Measured on the Windows workstation: full `mvn -B -ntp verify` ≈ 35-40 s warm; a single core test class ≈ 15 s (mostly Maven startup). `-ntp` silences the transfer-progress noise.
 - 2026-09-20: IntelliJ holds locks on `target/` while it re-indexes/compiles (e.g. right after a `git stash`), making `mvn clean` fail with "Failed to clean project". Wait a few seconds or pass `-Dmaven.clean.failOnError=false`; never kill the IDE java processes.
 - 2026-09-20: A test that passes alone but fails in the full suite is usually a race in production code, not test order — treat it as a bug (see `fluxcord-storage` learnings for the `FileDataStorage.close()` case).
