@@ -1,3 +1,6 @@
-*      -text
-*.*     text=auto
-*.sh		text eol=lf
+# Line endings: LF everywhere, Windows included (the same checkout may be read by Windows, WSL and Linux).
+* text=auto eol=lf
+
+# Windows scripts: cmd.exe expects CRLF.
+*.[cC][mM][dD] text eol=crlf
+*.[bB][aA][tT] text eol=crlf
