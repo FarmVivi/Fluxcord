@@ -138,8 +138,10 @@ chat:
 conversation:
   enabled: false
 
-  # Only sentences containing this are answered. Empty means the bot answers everything said in the channel,
-  # which is rarely what you want with more than two people.
+  # One more word that wakes the bot, on top of its name when wake_on_name (below) is on. Use it when people call
+  # the bot something else than the name shown in the server, its persona name for example. Give it to one bot per
+  # server only: every bot that has it answers. With wake_on_name off, only sentences containing it are answered,
+  # and leaving it empty answers everything said in the channel.
   wake_word: ""
 
   # How many earlier turns of the channel the model is shown. More context costs latency and tokens.
@@ -157,8 +159,8 @@ conversation:
   # model that supports tool calls (Gemma 4 and Qwen 3.5 do) and it adds one request per lookup.
   memory_tools: false
 
-  # Answer only when the bot is spoken to by name -- its persona name above, or whatever this server has
-  # renamed it to. The same idea as a smart speaker's wake word, except the word is its own name.
+  # Answer only when the bot is spoken to by name -- the one shown in this server. Its persona name counts when
+  # it is part of that one ("Fluxcord" for "Fluxcord Bot"); otherwise put it in wake_word. The same idea as a smart speaker's wake word, except the word is its own name.
   #
   # ON (the default) is what makes a busy channel usable: the bot hears and remembers every sentence and
   # only replies when somebody addressed it. OFF means it answers every sentence transcribed, which is

@@ -401,6 +401,28 @@ class ServicesTest {
         assertTrue(memory.channelHistory(GUILD_ID, "c1", 10).isEmpty());
     }
 
+    /** A wake word the transcriber was never told about is one it misspells, and the bot stays silent. */
+    @Test
+    void theWakeWordIsAmongTheWordsTheTranscriberExpects() throws Exception {
+        AiSettings configured = settings();
+        AiSettings.ChatSettings chat = configured.chat();
+        when(plugin.getSettings()).thenReturn(configured.withChat(new AiSettings.ChatSettings(chat.endpoint(), true,
+                "Jarvis", 8, 120, 0.7, "none", "low", false, 3, chat.audio(), 600)));
+        when(plugin.transcriberNames(guild)).thenReturn(List.of("Marvin"));
+        List<String> posted = new java.util.ArrayList<>();
+        List<String> expected = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        AudioReceiveHandler handler = startTranscribing((audio, language, vocabulary) -> {
+            expected.addAll(vocabulary);
+            return "salut";
+        }, recordingChannel(posted));
+        speaks(handler, USER_ID, 600);
+        now.addAndGet(2000);
+        waitUntil(() -> !posted.isEmpty());
+
+        assertTrue(expected.containsAll(List.of("Marvin", "Jarvis")), expected.toString());
+    }
+
     @Test
     void aFailingProviderIsLoggedAndTheSessionKeepsRunning() throws Exception {
         // A scheduled task that throws is never run again, so a bad segment must not kill the poller.

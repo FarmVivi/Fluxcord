@@ -305,6 +305,10 @@ public interface RealtimeProtocol {
          * @param audioOut audio spoken
          */
         record Usage(long textIn, long audioIn, long cached, long textOut, long audioOut) implements Event {
+            /** @return true when it bills nothing, as Google sends after an answer that was cut off */
+            public boolean isEmpty() {
+                return textIn == 0 && audioIn == 0 && cached == 0 && textOut == 0 && audioOut == 0;
+            }
         }
 
         /** A piece of the bot's voice, ready to play. */

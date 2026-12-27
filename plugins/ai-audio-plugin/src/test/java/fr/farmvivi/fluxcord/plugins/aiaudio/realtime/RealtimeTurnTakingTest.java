@@ -476,4 +476,16 @@ class RealtimeTurnTakingTest {
 
         assertEquals(List.of("u1", "u2"), billedTo);
     }
+
+    /** Seen in production, 2026-12-20: two "answers" of the first thirteen had no token at all. */
+    @Test
+    void aBillForNothingIsNotAnAnswerAndForgetsNothing() {
+        openLocally(1_000);
+        exchange("u1", "Fluxcord, mets du jazz", "C'est lance.", 1_200);
+        events.accept(new RealtimeProtocol.Event.Usage(0, 0, 0, 0, 0));
+
+        assertEquals(1, billed.size());
+        quiet();
+        assertEquals(2, opened, "the session still holds the audio that makes reopening it worth it");
+    }
 }

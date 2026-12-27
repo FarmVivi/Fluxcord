@@ -35,7 +35,7 @@ A **cheap** conversational agent in a Discord voice channel. Check every change 
 | Room talking to itself | Never extends the session; a sentence not for the bot ends it from 8 s after the last exchange | 2026-12-20 |
 | Goodbye | The model hangs up on a goodbye only, never because it is done | 2026-12-20 |
 | Overheard sentences | Up to 12, as **text**, sent with the next sentence meant for the bot. Never their audio | 2026-12-20 |
-| Names that wake it | The name shown in the server. The persona name only when it is part of it, or alone | 2026-12-20 |
+| Names that wake it | The name shown in the server. The persona name only when it is part of it, or alone; elsewhere, bot by bot, through `conversation.wake_word` | 2026-12-27 |
 | The name and nothing else | Opens the session, says nothing | 2026-11-07 |
 | No narration | It does not announce an action, then report it | 2026-10-04 |
 | Rights | A command runs as whoever asked, never as the bot | 2026-10-03 |
@@ -138,8 +138,12 @@ service's hidden thinking 0.1 to 0.27, voice spoken 0.13.
   still knew what had been said.
 - **Input transcription is off** when the local transcriber listens (`heardLocally`).
 - **Thinking cannot be switched off**: 224 to 608 tokens per answer, billed as text, at the lowest level (`MINIMAL`).
-- **The cache never helps us**: 0 cached token in every answer. Google says it needs 4,096 tokens and always recomputes
-  the last 2,050; our sessions are around 2,000. Growing them to reach it would cost more than it saves.
+- **The cache rarely helps us**: Google says it needs 4,096 tokens and always recomputes the last 2,050. In production
+  (2026-12-20) most answers had 0 cached token, a few had 3,055. Computed from those bills, not measured: a sure cache hit
+  saves about 0.22 cent, as much as carrying 730 fewer tokens of audio. So reopening at 1,000 still wins, and a higher
+  threshold costs more.
+- **A bill adds up every round of tools**: 7,480 tokens of audio for ten rounds is a session holding about 750. The
+  threshold is compared with the bill, so an answer with many tools reopens the session early. Harmless for the price.
 - Paid tests: estimate the cost of the whole series first. Up to 10 cents, run it and say what it cost; above, or if it cannot be estimated, ask the maintainer first. Prefer free local tests.
 - Figures: `VoiceMetrics`, totals per server and channel in `/metrics`, the person in the log line only.
 
@@ -182,7 +186,20 @@ turn it is taken**.
 - 2026-12-20: The same command is sometimes sent several times when its result is vague. With the real wording
   it was not.
 
+- 2026-12-20 (production): **"the bot no longer answers" can be a session that ended.** It hung up 16 s after the last
+  exchange because people were talking, and the next fifteen sentences needed the name again. Read, at `INFO`,
+  `Disengaged`, then `Sentence not for the bot` and its `reason` (`NotForUs`): `name_not_heard`, `name_almost_heard`
+  (misspelt by the transcriber), `persona_name_does_not_wake`, `judged_not_for_the_bot` (session open). Never the words.
+- 2026-12-27: a bot people call by its persona name gets it through `conversation.wake_word`, on **one** bot per server.
+- 2026-12-27: `CommandTools` takes a list of arguments, one run each (25 at most), instead of one call per track. The
+  wording given to the model changed and was **not measured** with the real service.
+- 2026-12-27: whatever a command answers is written to the asker, so its "you" is that person. `report` says so, and
+  words a missing permission itself (`CommandResult.getMissingPermission`).
+
 ## Known issues / open questions
+
+- The `${VARIABLE:default}` values of the plugin's `config.yml` are read as they are: nothing replaces them, and plugin
+  configurations do not read `FLUXCORD_*` either (only the core's does). Write real values in the file.
 
 - The local transcription is still the weak link: a synthetic French "Chris" is recognised 4 times out of 8.
 - `remember_this` / `forget_this` are called about one time in two: the model answers "noted" and calls nothing. The

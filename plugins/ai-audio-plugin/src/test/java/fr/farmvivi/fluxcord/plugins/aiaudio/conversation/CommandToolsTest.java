@@ -481,4 +481,86 @@ class CommandToolsTest {
         assertTrue(answer.contains("nobody called"), answer);
         verify(service, never()).executeCommand(any(), any());
     }
+
+    /** Seen in production, 2026-12-20: the bot said that it was the one without the permission. */
+    @Test
+    void aMissingPermissionIsThePersonsAndNotTheBots() {
+        play();
+        when(service.executeCommand(any(), any())).thenReturn(
+                CommandResult.missingPermission("music-plugin.play", "Il vous manque la permission"));
+
+        String answer = run("{\"command\":\"play\",\"arguments\":\"daft punk\"}");
+
+        assertTrue(answer.contains("\"Victor\", who asked for it, does not have the permission \"music-plugin.play\""),
+                answer);
+        assertTrue(answer.contains("not you") && answer.contains("/perm"), answer);
+        assertFalse(answer.contains("Il vous manque"), "a second wording would only confuse: " + answer);
+    }
+
+    @Test
+    void whatACommandSaysToYouIsSaidToWhoeverAsked() {
+        play();
+        when(service.executeCommand(any(), any())).thenAnswer(i -> {
+            ((CommandContext) i.getArgument(1)).replyError("You are not in a voice channel");
+            return CommandResult.success();
+        });
+
+        String answer = run("{\"command\":\"play\",\"arguments\":\"daft punk\"}");
+
+        assertTrue(answer.contains("to \"Victor\" (\"you\" in it is that person, not you)"), answer);
+    }
+
+    private List<Object> queriesRun() {
+        ArgumentCaptor<CommandContext> captor = ArgumentCaptor.forClass(CommandContext.class);
+        verify(service, atLeastOnce()).executeCommand(any(), captor.capture());
+        return captor.getAllValues().stream().map(context -> (Object) context.getOption("query", "")).toList();
+    }
+
+    @Test
+    void aListRunsTheCommandOnceForEachEntryInOrder() {
+        play();
+        when(service.executeCommand(any(), any())).thenAnswer(i -> {
+            CommandContext context = i.getArgument(1);
+            context.replySuccess("Added " + context.getOption("query", ""));
+            return CommandResult.success();
+        });
+
+        String answer = run("{\"command\":\"play\",\"arguments\":"
+                + "\"[{\\\"query\\\":\\\"one\\\"},\\\"two\\\",{\\\"now\\\":true},{\\\"query\\\":\\\"four\\\"}]\"}");
+
+        assertEquals(List.of("one", "two", "four"), queriesRun());
+        assertTrue(answer.contains("4 times"), answer);
+        assertTrue(answer.indexOf("Added one") < answer.indexOf("Added two"), answer);
+        assertTrue(answer.contains("3. The command \"play\" needs \"query\""), "each says what became of it: " + answer);
+    }
+
+    @Test
+    void aListGivenAsJsonAndNotAsTextWorksToo() {
+        play();
+
+        run("{\"command\":\"play\",\"arguments\":[{\"query\":\"one\"},{\"query\":\"two\"}]}");
+
+        assertEquals(List.of("one", "two"), queriesRun());
+    }
+
+    @Test
+    void aTitleInBracketsIsNotAList() {
+        play();
+
+        run("{\"command\":\"play\",\"arguments\":\"[2024]\"}");
+        run("{\"command\":\"play\",\"arguments\":\"[Official] Around the World\"}");
+
+        assertEquals(List.of("[2024]", "[Official] Around the World"), queriesRun());
+    }
+
+    @Test
+    void tooLongAListIsRefusedWholeAndSaysSo() {
+        play();
+        String entries = String.join(",", java.util.Collections.nCopies(CommandTools.MAX_RUNS + 1, "\"x\""));
+
+        String answer = run("{\"command\":\"play\",\"arguments\":[" + entries + "]}");
+
+        assertTrue(answer.contains("Nothing was done"), answer);
+        verify(service, never()).executeCommand(any(), any());
+    }
 }

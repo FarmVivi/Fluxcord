@@ -849,4 +849,47 @@ class ConversationServiceTest {
 
         verify(output, times(2)).sendMessageEmbeds(any(MessageEmbed.class));
     }
+
+    /** Seen in production, 2026-12-20: fifteen sentences without an answer, and nothing in the log to say why. */
+    @Test
+    void aSentenceThatDoesNotWakeTheBotLeavesATraceWithoutItsWords() {
+        when(plugin.botNames(any())).thenReturn(List.of("Marvin"));
+        AiSettings named = settings(true, "Marvin");
+        when(plugin.getSettings()).thenReturn(named);
+        ConversationService service = serviceAnswering("ok");
+        service.start(guild);
+        var log = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger("conversation-test");
+        var lines = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        ch.qos.logback.classic.Level before = log.getLevel();
+        lines.start();
+        log.addAppender(lines);
+        log.setLevel(ch.qos.logback.classic.Level.INFO);
+        try {
+            service.onTranscription(guild, heard("on mange une pizza"), new PcmAudio(new byte[192_000], 48_000, 2));
+            service.onTranscription(guild, heard("Fluxcord, une pizza"));
+            service.onTranscription(guild, heard("Martin, une pizza"));
+        } finally {
+            log.detachAppender(lines);
+            log.setLevel(before);
+        }
+
+        List<String> traces = lines.list.stream().map(line -> line.getFormattedMessage()
+                + line.getKeyValuePairs()).toList();
+        assertEquals(3, traces.size(), traces.toString());
+        assertTrue(traces.get(0).contains("name_not_heard") && traces.get(0).contains("1000"), traces.get(0));
+        assertTrue(traces.get(1).contains("persona_name_does_not_wake"), traces.get(1));
+        assertTrue(traces.get(2).contains("name_almost_heard"), traces.get(2));
+        assertTrue(traces.stream().noneMatch(line -> line.contains("pizza")), traces.toString());
+        assertNull(asked.get());
+    }
+
+    /** How one bot can be given the persona name back: the setting, not a new default. */
+    @Test
+    void theWakeWordWakesTheBotOnTopOfTheNameShownInTheServer() {
+        AiSettings.ChatSettings chat = settings(true, "Fluxcord").chat();
+
+        assertTrue(chat.isAddressedToUs("Fluxcord, tu m'entends ?", List.of("Marvin")));
+        assertTrue(chat.isAddressedToUs("Marvin, tu m'entends ?", List.of("Marvin")));
+        assertFalse(chat.isAddressedToUs("tu m'entends ?", List.of("Marvin")));
+    }
 }

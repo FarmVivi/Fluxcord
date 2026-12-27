@@ -3,6 +3,7 @@ package fr.farmvivi.fluxcord.plugins.aiaudio.realtime;
 import fr.farmvivi.fluxcord.api.audio.PcmAudio;
 import fr.farmvivi.fluxcord.plugins.aiaudio.ai.ChatModel;
 import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.AddressedToUs;
+import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.NotForUs;
 import fr.farmvivi.fluxcord.plugins.aiaudio.conversation.ToolSource;
 import fr.farmvivi.fluxcord.plugins.aiaudio.memory.Ages;
 import fr.farmvivi.fluxcord.plugins.aiaudio.memory.Turn;
@@ -824,6 +825,11 @@ public class RealtimeConversation {
             case RealtimeProtocol.Event.Usage usage -> {
                 logger.debug("Billed tokens: in {} text + {} audio ({} cached), out {} text + {} audio",
                             usage.textIn(), usage.audioIn(), usage.cached(), usage.textOut(), usage.audioOut());
+                if (usage.isEmpty()) {
+                    // Not an answer: counting it skewed the averages, forgot how much audio the session holds
+                    // and took the name of whoever the next bill is for.
+                    return;
+                }
                 audioInContext = usage.audioIn();
                 meter.billed(usage, billedTo != null ? billedTo : askedBy);
                 billedTo = null;
@@ -1311,6 +1317,7 @@ public class RealtimeConversation {
             if (Boolean.TRUE.equals(yes)) {
                 answerInTurn(turn, audio);
             } else {
+                NotForUs.log(logger, "judged_not_for_the_bot", turn, audio);
                 overheard.addLast(turn);
                 while (overheard.size() > OVERHEARD_TURNS) {
                     overheard.removeFirst();

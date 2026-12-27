@@ -206,12 +206,22 @@ public class SpeechRecognitionService {
      */
     private java.util.List<String> vocabulary(Guild guild, AiSettings.TranscriptionSettings transcription) {
         java.util.List<String> words = new java.util.ArrayList<>(transcription.vocabulary());
-        for (String name : plugin.transcriberNames(guild)) {
+        for (String name : expectedNames(guild)) {
             if (!words.contains(name)) {
                 words.add(name);
             }
         }
         return java.util.List.copyOf(words);
+    }
+
+    /** The bot's names, and the configured wake word: one the transcriber cannot spell would wake nobody. */
+    private java.util.List<String> expectedNames(Guild guild) {
+        java.util.List<String> names = new java.util.ArrayList<>(plugin.transcriberNames(guild));
+        String wakeWord = plugin.getSettings().chat().wakeWord();
+        if (!wakeWord.isEmpty() && names.stream().noneMatch(wakeWord::equalsIgnoreCase)) {
+            names.add(wakeWord);
+        }
+        return names;
     }
 
     /** Called by the scheduler: closes finished utterances and hands them to the worker. */
@@ -266,7 +276,7 @@ public class SpeechRecognitionService {
                     return;
                 }
                 if (fr.farmvivi.fluxcord.plugins.aiaudio.conversation.Address.echoesTheNames(text,
-                        plugin.transcriberNames(guild))) {
+                        expectedNames(guild))) {
                     // Before it is remembered: the next session would be told somebody kept calling the bot.
                     logger.debug("Only the names the transcriber was given, so nobody said it: {}", text.trim());
                     return;

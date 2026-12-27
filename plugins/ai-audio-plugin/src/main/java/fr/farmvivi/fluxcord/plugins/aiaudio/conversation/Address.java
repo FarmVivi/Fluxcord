@@ -204,6 +204,34 @@ public final class Address {
                 && CALLS.contains(candidate.substring(0, candidate.length() - name.length()));
     }
 
+    /**
+     * Whether something close to a name was said, too far from it to wake the bot.
+     *
+     * <p>For the log only: "crise" for "Chris" tells a transcriber that misspells the name from people who do not
+     * say it. Far too loose to act on.
+     *
+     * @param spoken what was said, as transcribed
+     * @param names  the names that count as being addressed
+     * @return true when one or two words are within a third of a name
+     */
+    static boolean almostSaid(String spoken, Collection<String> names) {
+        if (spoken == null || spoken.isBlank()) {
+            return false;
+        }
+        String[] words = normalise(spoken).split(" ");
+        for (String spaced : usable(names)) {
+            String name = spaced.replace(" ", "");
+            int budget = Math.max(1, (name.length() + 1) / 3);
+            for (int start = 0; start < words.length; start++) {
+                if (distance(words[start], name) <= budget
+                        || start + 1 < words.length && distance(words[start] + words[start + 1], name) <= budget) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** Levenshtein distance, one row at a time: the names here are short and this runs per utterance. */
     private static int distance(String a, String b) {
         int[] previous = new int[b.length() + 1];

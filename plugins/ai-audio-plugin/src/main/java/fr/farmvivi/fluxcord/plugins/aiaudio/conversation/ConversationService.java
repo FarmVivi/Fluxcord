@@ -210,6 +210,8 @@ public class ConversationService {
             return;
         }
         if (!chat.isAddressedToUs(turn.text(), names)) {
+            NotForUs.log(logger, NotForUs.reason(turn.text(), chat.triggers(names),
+                    plugin.getSettings().persona().persona().name()), turn, audio);
             logger.debug("Not addressed to us (none of {}): {}", chat.triggers(names), turn.text());
             return;
         }
@@ -227,7 +229,7 @@ public class ConversationService {
             // it. The bot then listens and says nothing, which is the only honest answer to a summons with
             // no request in it - and the one case where a session opened on a hallucinated wake word costs
             // a connection rather than an answer nobody asked for.
-            Turn question = Address.nothingBut(turn.text(), names) ? null : turn;
+            Turn question = Address.nothingBut(turn.text(), chat.triggers(names)) ? null : turn;
             if (question == null) {
                 logger.debug("Addressed by name with nothing asked; engaging without a question: {}",
                         turn.text());
