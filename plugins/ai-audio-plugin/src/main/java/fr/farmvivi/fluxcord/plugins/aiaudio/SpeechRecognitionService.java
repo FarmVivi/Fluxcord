@@ -214,12 +214,13 @@ public class SpeechRecognitionService {
         return java.util.List.copyOf(words);
     }
 
-    /** The bot's names, and the configured wake word: one the transcriber cannot spell would wake nobody. */
+    /** The bot's names, and the configured wake words: one the transcriber cannot spell would wake nobody. */
     private java.util.List<String> expectedNames(Guild guild) {
         java.util.List<String> names = new java.util.ArrayList<>(plugin.transcriberNames(guild));
-        String wakeWord = plugin.getSettings().chat().wakeWord();
-        if (!wakeWord.isEmpty() && names.stream().noneMatch(wakeWord::equalsIgnoreCase)) {
-            names.add(wakeWord);
+        for (String wakeWord : plugin.getSettings().chat().wakeWords()) {
+            if (names.stream().noneMatch(wakeWord::equalsIgnoreCase)) {
+                names.add(wakeWord);
+            }
         }
         return names;
     }

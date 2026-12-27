@@ -35,7 +35,7 @@ A **cheap** conversational agent in a Discord voice channel. Check every change 
 | Room talking to itself | Never extends the session; a sentence not for the bot ends it from 8 s after the last exchange | 2026-12-20 |
 | Goodbye | The model hangs up on a goodbye only, never because it is done | 2026-12-20 |
 | Overheard sentences | Up to 12, as **text**, sent with the next sentence meant for the bot. Never their audio | 2026-12-20 |
-| Names that wake it | The name shown in the server. The persona name only when it is part of it, or alone; elsewhere, bot by bot, through `conversation.wake_word` | 2026-12-27 |
+| Names that wake it | The name shown in the server. The persona name only when it is part of it, or alone; elsewhere, bot by bot, through `conversation.wake_word` (a list, or a single value) | 2026-12-27 |
 | The name and nothing else | Opens the session, says nothing | 2026-11-07 |
 | No narration | It does not announce an action, then report it | 2026-10-04 |
 | Rights | A command runs as whoever asked, never as the bot | 2026-10-03 |

@@ -294,7 +294,7 @@ chat:
 
 conversation:
   enabled: true
-  wake_word: "hé flux"     # one more word that wakes the bot, on top of its name (wake_on_name)
+  wake_word: [ "hé flux" ] # more words that wake the bot, on top of its name (wake_on_name)
   history_turns: 8
   max_reply_tokens: 120
   memory_tools: true       # let the model look its memory up instead of being handed a fixed window

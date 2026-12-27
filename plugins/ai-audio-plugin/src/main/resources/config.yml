@@ -138,11 +138,13 @@ chat:
 conversation:
   enabled: false
 
-  # One more word that wakes the bot, on top of its name when wake_on_name (below) is on. Use it when people call
+  # More words that wake the bot, on top of its name when wake_on_name (below) is on. Use it when people call
   # the bot something else than the name shown in the server, its persona name for example. Give it to one bot per
-  # server only: every bot that has it answers. With wake_on_name off, only sentences containing it are answered,
+  # server only: every bot that has it answers. With wake_on_name off, only sentences containing one are answered,
   # and leaving it empty answers everything said in the channel.
-  wake_word: ""
+  #
+  # A list, [ "Fluxcord", "hey bot" ], or a single value.
+  wake_word: []
 
   # How many earlier turns of the channel the model is shown. More context costs latency and tokens.
   history_turns: 8

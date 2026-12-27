@@ -113,10 +113,10 @@ public class ConverseCommand extends AiAudioCommand {
             ctx.replySuccess(text(ctx, "messages.converse_started_realtime"));
             return;
         }
-        String wakeWord = plugin.getSettings().chat().wakeWord();
-        ctx.replySuccess(wakeWord.isEmpty()
+        java.util.List<String> wakeWords = plugin.getSettings().chat().wakeWords();
+        ctx.replySuccess(wakeWords.isEmpty()
                 ? text(ctx, "messages.converse_started")
-                : text(ctx, "messages.converse_started_wake_word", wakeWord));
+                : text(ctx, "messages.converse_started_wake_word", String.join("” / “", wakeWords)));
     }
 
     /**

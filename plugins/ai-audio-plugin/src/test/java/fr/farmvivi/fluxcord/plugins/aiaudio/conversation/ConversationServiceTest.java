@@ -883,6 +883,31 @@ class ConversationServiceTest {
         assertNull(asked.get());
     }
 
+    /** What the configuration holds, as the core reads it: a list is a list, a scalar only a string. */
+    private static AiSettings.ChatSettings configured(List<String> list, String scalar) {
+        var config = mock(fr.farmvivi.fluxcord.api.config.Configuration.class, call -> switch (call.getMethod().getName()) {
+            case "getStringList" -> "conversation.wake_word".equals(call.getArgument(0)) && list != null
+                    ? list : call.getArgument(1);
+            case "getString" -> "conversation.wake_word".equals(call.getArgument(0)) ? scalar : call.getArgument(1);
+            default -> call.getArguments().length > 1 ? call.getArgument(1) : null;
+        });
+        return AiSettings.from(config, LoggerFactory.getLogger("settings-test")).chat();
+    }
+
+    @Test
+    void severalWakeWordsMayBeGivenAndASingleOneStillWorks() {
+        AiSettings.ChatSettings several = configured(List.of("Fluxcord", " Jarvis ", ""), "[Fluxcord, Jarvis]");
+
+        assertEquals(List.of("Fluxcord", "Jarvis"), several.wakeWords());
+        for (String name : List.of("Fluxcord", "Jarvis", "Marvin")) {
+            assertTrue(several.isAddressedToUs(name + ", tu m'entends ?", List.of("Marvin")), name);
+        }
+        assertFalse(several.isAddressedToUs("tu m'entends ?", List.of("Marvin")));
+        assertEquals(List.of("hé flux"), configured(null, "hé flux").wakeWords());
+        assertEquals(List.of(), configured(null, "").wakeWords(), "what production has today");
+        assertEquals(List.of(), configured(List.of(), "[]").wakeWords());
+    }
+
     /** How one bot can be given the persona name back: the setting, not a new default. */
     @Test
     void theWakeWordWakesTheBotOnTopOfTheNameShownInTheServer() {

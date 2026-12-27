@@ -321,7 +321,7 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
      *
      * @param endpoint       where the chat model lives; OpenAI and Ollama both serve {@code /chat/completions}
      * @param enabled        whether answering aloud is possible at all
-     * @param wakeWord       only sentences containing it are answered; empty answers everything
+     * @param wakeWords      words that wake the bot, on top of its names when {@code wakeOnName} is on
      * @param historyTurns   how many earlier turns of the channel the model is shown
      * @param maxReplyTokens the longest answer to ask for; a spoken reply wants a short one
      * @param temperature    how much the model may wander
@@ -341,18 +341,18 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
      * @param wakeOnName     whether the bot's own names count as a wake word, so it answers when addressed
      *                       rather than on every sentence
      */
-    public record ChatSettings(AiEndpoint endpoint, boolean enabled, String wakeWord, int historyTurns,
+    public record ChatSettings(AiEndpoint endpoint, boolean enabled, List<String> wakeWords, int historyTurns,
                                int maxReplyTokens, double temperature, String reasoningEffort,
                                String toolReasoningEffort, boolean memoryTools, int maxToolRounds,
                                ChatAudio audio, int maxToolTokens, boolean commandTools,
                                boolean wakeOnName) {
 
-        /** Chat settings from before commands could be run, which is off. */
+        /** Chat settings from before commands could be run, which is off, with one wake word at most. */
         public ChatSettings(AiEndpoint endpoint, boolean enabled, String wakeWord, int historyTurns,
                             int maxReplyTokens, double temperature, String reasoningEffort,
                             String toolReasoningEffort, boolean memoryTools, int maxToolRounds,
                             ChatAudio audio, int maxToolTokens) {
-            this(endpoint, enabled, wakeWord, historyTurns, maxReplyTokens, temperature, reasoningEffort,
+            this(endpoint, enabled, wakeWord == null ? List.of() : List.of(wakeWord), historyTurns, maxReplyTokens, temperature, reasoningEffort,
                     toolReasoningEffort, memoryTools, maxToolRounds, audio, maxToolTokens, false, true);
         }
 
@@ -382,7 +382,8 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
             historyTurns = Math.clamp(historyTurns, 0, 50);
             maxReplyTokens = Math.clamp(maxReplyTokens, 16, 2000);
             temperature = Math.clamp(temperature, 0, 2);
-            wakeWord = wakeWord == null ? "" : wakeWord.strip();
+            wakeWords = wakeWords == null ? List.of()
+                    : wakeWords.stream().map(String::strip).filter(word -> !word.isEmpty()).distinct().toList();
             reasoningEffort = reasoningEffort == null ? "" : reasoningEffort.strip();
             toolReasoningEffort = toolReasoningEffort == null ? "" : toolReasoningEffort.strip();
             maxToolRounds = Math.clamp(maxToolRounds, 0, 10);
@@ -398,7 +399,7 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
                     Duration.ofSeconds(timeoutSeconds));
             return new ChatSettings(endpoint,
                     config.getBoolean("conversation.enabled", false),
-                    config.getString("conversation.wake_word", ""),
+                    wakeWords(config),
                     config.getInt("conversation.history_turns", DEFAULT_HISTORY_TURNS),
                     config.getInt("conversation.max_reply_tokens", DEFAULT_MAX_REPLY_TOKENS),
                     config.getInt("chat.temperature", DEFAULT_TEMPERATURE) / 100.0,
@@ -418,11 +419,17 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
                     config.getBoolean("conversation.wake_on_name", true));
         }
 
+        /** A list, or a single value as the key used to be. */
+        private static List<String> wakeWords(Configuration config) {
+            List<String> several = config.getStringList("conversation.wake_word", null);
+            return several != null ? several : List.of(config.getString("conversation.wake_word", ""));
+        }
+
         /** @return the settings used before the configuration has been read */
         public static ChatSettings defaults() {
             return new ChatSettings(
                     new AiEndpoint(DEFAULT_BASE_URL, "", DEFAULT_CHAT_MODEL, Duration.ofSeconds(30)),
-                    false, "", DEFAULT_HISTORY_TURNS, DEFAULT_MAX_REPLY_TOKENS, DEFAULT_TEMPERATURE / 100.0,
+                    false, List.of(), DEFAULT_HISTORY_TURNS, DEFAULT_MAX_REPLY_TOKENS, DEFAULT_TEMPERATURE / 100.0,
                     DEFAULT_REASONING_EFFORT, OpenAiChatModel.DEFAULT_TOOL_REASONING_EFFORT, false,
                     DEFAULT_MAX_TOOL_ROUNDS, ChatAudio.off(), DEFAULT_MAX_TOOL_TOKENS, false, true);
         }
@@ -446,7 +453,7 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
         /**
          * Whether a sentence was aimed at the bot.
          *
-         * <p>The triggers are the configured wake word plus, when {@code wake_on_name} is on, whatever the
+         * <p>The triggers are the configured wake words plus, when {@code wake_on_name} is on, whatever the
          * bot is actually called — its persona name and its nickname in that server. With no trigger at all
          * every sentence counts, which is right for a channel with one person in it and wrong for one with
          * eight.
@@ -456,10 +463,7 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
          * @return true when the bot should answer this sentence
          */
         public boolean isAddressedToUs(String spoken, java.util.Collection<String> botNames) {
-            java.util.List<String> triggers = new java.util.ArrayList<>();
-            if (!wakeWord.isEmpty()) {
-                triggers.add(wakeWord);
-            }
+            java.util.List<String> triggers = new java.util.ArrayList<>(wakeWords);
             if (wakeOnName && botNames != null) {
                 triggers.addAll(botNames);
             }
@@ -468,10 +472,7 @@ public record AiSettings(TranscriptionSettings transcription, SpeechSettings spe
 
         /** @return every name that wakes the bot, for the transcriber's vocabulary as much as for the gate */
         public java.util.List<String> triggers(java.util.Collection<String> botNames) {
-            java.util.List<String> triggers = new java.util.ArrayList<>();
-            if (!wakeWord.isEmpty()) {
-                triggers.add(wakeWord);
-            }
+            java.util.List<String> triggers = new java.util.ArrayList<>(wakeWords);
             if (botNames != null) {
                 triggers.addAll(botNames);
             }
