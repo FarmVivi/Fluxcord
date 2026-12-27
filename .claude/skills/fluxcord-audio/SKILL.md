@@ -47,6 +47,11 @@ paths:
 Verify what you used against the code, fix or delete wrong lines, add dated **Learnings**, prune resolved **Known issues**. Keep < 300 lines.
 
 ## Learnings
+- 2026-12-27: `util/TrackText` writes every track shown in an embed (title and address bounded, lines grouped into fields).
+  Never format `[title](uri)` by hand: ten long titles made `/queue` fail in production.
+- 2026-12-20 (production): 7 `MISSING_KEY_RATCHET` in 0.1 s, 1.5 s after joining (the speaker's key has not arrived yet),
+  then 174 `FAILURE` in 4 h 15, that is 3.5 s of voice. Only a word said right after the bot joins can be lost. The key
+  exchange belongs to JDAVE; nothing on our side to fix.
 - 2026-12-20: **The voice connection is shared; a plugin only lets go of its own handler.** The music plugin closed it
   itself five minutes after the last track, hanging up on whoever was talking to the voice agent.
   `AudioService.closeAudioConnection(guild)` is for leaving on purpose (the `/leave` command): it fires

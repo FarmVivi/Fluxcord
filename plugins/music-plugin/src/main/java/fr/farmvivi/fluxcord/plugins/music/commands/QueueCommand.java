@@ -4,10 +4,12 @@ import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import fr.farmvivi.fluxcord.api.command.CommandContext;
 import fr.farmvivi.fluxcord.plugins.music.MusicPlugin;
 import fr.farmvivi.fluxcord.plugins.music.player.MusicPlayer;
+import fr.farmvivi.fluxcord.plugins.music.util.TrackText;
 import fr.farmvivi.fluxcord.plugins.music.utils.TimeParser;
 import net.dv8tion.jda.api.EmbedBuilder;
 
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -42,10 +44,9 @@ public class QueueCommand extends MusicCommand {
             String status = player.isPaused() ? "⏸️" : "▶️";
             embed.addField(
                     text(ctx, "music.queue.now_playing"),
-                    String.format("%s [%s](%s) - %s",
+                    String.format("%s %s - %s",
                             status,
-                            current.getInfo().title,
-                            current.getInfo().uri,
+                            TrackText.link(current.getInfo().title, current.getInfo().uri),
                             TimeParser.formatTime(current.getDuration())
                     ),
                     false
@@ -59,22 +60,21 @@ public class QueueCommand extends MusicCommand {
             int start = (page - 1) * TRACKS_PER_PAGE;
             int end = Math.min(start + TRACKS_PER_PAGE, queue.size());
 
-            StringBuilder queueList = new StringBuilder();
+            List<String> lines = new ArrayList<>();
             for (int i = start; i < end; i++) {
                 AudioTrack track = queue.get(i);
-                queueList.append(String.format("%d. [%s](%s) - %s\n",
+                lines.add(String.format("%d. %s - %s",
                         i + 1,
-                        track.getInfo().title,
-                        track.getInfo().uri,
+                        TrackText.link(track.getInfo().title, track.getInfo().uri),
                         TimeParser.formatTime(track.getDuration())
                 ));
             }
 
-            embed.addField(
-                    text(ctx, "music.queue.upcoming", queue.size()),
-                    queueList.toString(),
-                    false
-            );
+            String name = text(ctx, "music.queue.upcoming", queue.size());
+            for (String field : TrackText.fields(lines)) {
+                embed.addField(name, field, false);
+                name = EmbedBuilder.ZERO_WIDTH_SPACE;
+            }
 
             // Add page info
             if (totalPages > 1) {

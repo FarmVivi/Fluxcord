@@ -9,9 +9,11 @@ import fr.farmvivi.fluxcord.plugins.music.playlist.Playlist.PlaylistTrack;
 import fr.farmvivi.fluxcord.plugins.music.playlist.PlaylistManager;
 import fr.farmvivi.fluxcord.plugins.music.playlist.PlaylistManager.SaveResult;
 import fr.farmvivi.fluxcord.plugins.music.playlist.PlaylistScope;
+import fr.farmvivi.fluxcord.plugins.music.util.TrackText;
 import fr.farmvivi.fluxcord.plugins.music.utils.TimeParser;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.User;
 
 import java.awt.Color;
@@ -137,7 +139,7 @@ public class PlaylistCommand extends MusicCommand {
                 .setColor(Color.BLUE)
                 .setTitle(text(ctx, "music.playlist.list_title",
                         playlists.size(), text(ctx, scopeKey(scope))))
-                .setDescription(body.toString()));
+                .setDescription(TrackText.cut(body.toString(), MessageEmbed.DESCRIPTION_MAX_LENGTH)));
     }
 
     private void show(CommandContext ctx, PlaylistScope scope, String ownerId, String name) {
@@ -152,8 +154,8 @@ public class PlaylistCommand extends MusicCommand {
         List<PlaylistTrack> tracks = playlist.getTracks();
         for (int i = 0; i < Math.min(tracks.size(), LISTED_TRACKS); i++) {
             PlaylistTrack track = tracks.get(i);
-            body.append(String.format("%d. [%s](%s) - %s%n",
-                    i + 1, track.title(), track.url(), TimeParser.formatTime(track.duration())));
+            body.append(String.format("%d. %s - %s%n",
+                    i + 1, TrackText.link(track.title(), track.url()), TimeParser.formatTime(track.duration())));
         }
         if (tracks.size() > LISTED_TRACKS) {
             body.append(text(ctx, "music.playlist.and_more", tracks.size() - LISTED_TRACKS));

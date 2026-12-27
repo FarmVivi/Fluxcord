@@ -11,9 +11,11 @@ import fr.farmvivi.fluxcord.plugins.music.audio.AudioPlayerManager;
 import fr.farmvivi.fluxcord.plugins.music.player.MusicPlayer;
 import fr.farmvivi.fluxcord.plugins.music.ui.MusicPlayerMessage;
 import fr.farmvivi.fluxcord.plugins.music.playlist.Playlist;
+import fr.farmvivi.fluxcord.plugins.music.util.TrackText;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
 import net.dv8tion.jda.api.events.guild.voice.GuildVoiceUpdateEvent;
 import net.dv8tion.jda.api.managers.AudioManager;
@@ -290,7 +292,7 @@ public class MusicManager {
                         .setTitle(lm.getString(locale, "music.track_added"))
                         .addField(
                                 lm.getString(locale, "music.title"),
-                                String.format("[%s](%s)", track.getInfo().title, track.getInfo().uri),
+                                TrackText.link(track.getInfo().title, track.getInfo().uri),
                                 false
                         );
 
@@ -328,7 +330,7 @@ public class MusicManager {
                             .setTitle(lm.getString(locale, "music.playlist_added"))
                             .addField(
                                     lm.getString(locale, "music.name"),
-                                    playlist.getName(),
+                                    TrackText.cut(playlist.getName(), MessageEmbed.VALUE_MAX_LENGTH),
                                     false
                             )
                             .addField(

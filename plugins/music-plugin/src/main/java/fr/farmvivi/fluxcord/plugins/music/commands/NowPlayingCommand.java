@@ -5,8 +5,10 @@ import fr.farmvivi.fluxcord.api.command.CommandContext;
 import fr.farmvivi.fluxcord.plugins.music.MusicPlugin;
 import fr.farmvivi.fluxcord.plugins.music.util.ProgressBar;
 import fr.farmvivi.fluxcord.plugins.music.player.MusicPlayer;
+import fr.farmvivi.fluxcord.plugins.music.util.TrackText;
 import fr.farmvivi.fluxcord.plugins.music.utils.TimeParser;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 
 import java.awt.*;
 
@@ -43,7 +45,7 @@ public class NowPlayingCommand extends MusicCommand {
         // Track info
         embed.addField(
                 text(ctx, "music.nowplaying.track"),
-                String.format("[%s](%s)", track.getInfo().title, track.getInfo().uri),
+                TrackText.link(track.getInfo().title, track.getInfo().uri),
                 false
         );
 
@@ -51,7 +53,7 @@ public class NowPlayingCommand extends MusicCommand {
         if (track.getInfo().author != null && !track.getInfo().author.isEmpty()) {
             embed.addField(
                     text(ctx, "music.nowplaying.author"),
-                    track.getInfo().author,
+                    TrackText.cut(track.getInfo().author, MessageEmbed.VALUE_MAX_LENGTH),
                     true
             );
         }

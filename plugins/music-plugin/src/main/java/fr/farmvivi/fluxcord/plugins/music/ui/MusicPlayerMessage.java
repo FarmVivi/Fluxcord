@@ -6,6 +6,7 @@ import fr.farmvivi.fluxcord.api.storage.ScopedStorage;
 import fr.farmvivi.fluxcord.plugins.music.MusicPlugin;
 import fr.farmvivi.fluxcord.plugins.music.player.MusicPlayer;
 import fr.farmvivi.fluxcord.plugins.music.util.ProgressBar;
+import fr.farmvivi.fluxcord.plugins.music.util.TrackText;
 import fr.farmvivi.fluxcord.plugins.music.utils.TimeParser;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.components.MessageTopLevelComponent;
@@ -13,6 +14,7 @@ import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import net.dv8tion.jda.api.utils.messages.MessageEditBuilder;
@@ -46,6 +48,8 @@ public class MusicPlayerMessage {
      * <p>Comfortably under {@link #PROGRESS_UPDATE_INTERVAL_MS}, so the progress refresh is unaffected: this
      * only collapses bursts.
      */
+    /** Room kept in the queue field for "... and 95 more", in any language. */
+    private static final int MORE_TRACKS_LENGTH = 60;
     private static final int MIN_EDIT_INTERVAL_MS = 5_000;
     private static final long PROGRESS_UPDATE_INTERVAL_MS = 10_000; // 10s
 
@@ -234,7 +238,7 @@ public class MusicPlayerMessage {
             // Track info
             embed.addField(
                     lang.getString(locale, "music.player.track"),
-                    String.format("[%s](%s)", track.getInfo().title, track.getInfo().uri),
+                    TrackText.link(track.getInfo().title, track.getInfo().uri),
                     false
             );
 
@@ -261,16 +265,16 @@ public class MusicPlayerMessage {
                     queueInfo.append(lang.getString(locale, "music.player.shuffle_mode"));
                 } else {
                     List<AudioTrack> queue = musicPlayer.getTrackScheduler().getQueue();
-                    int displayed = Math.min(5, queue.size());
-
-                    for (int i = 0; i < displayed; i++) {
+                    List<String> lines = new ArrayList<>();
+                    for (int i = 0; i < Math.min(5, queue.size()); i++) {
                         AudioTrack queueTrack = queue.get(i);
-                        queueInfo.append(String.format("%d. [%s](%s)%n",
+                        lines.add(String.format("%d. %s",
                                 i + 1,
-                                queueTrack.getInfo().title,
-                                queueTrack.getInfo().uri
+                                TrackText.link(queueTrack.getInfo().title, queueTrack.getInfo().uri)
                         ));
                     }
+                    int displayed = TrackText.fitting(lines, MessageEmbed.VALUE_MAX_LENGTH - MORE_TRACKS_LENGTH);
+                    lines.subList(0, displayed).forEach(line -> queueInfo.append(line).append('\n'));
 
                     if (queue.size() > displayed) {
                         queueInfo.append(lang.getString(locale, "music.player.more_tracks", queue.size() - displayed));

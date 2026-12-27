@@ -47,6 +47,25 @@ class QueueCommandsTest extends MusicCommandTestBase {
             assertTrue(text.contains("1:30"), "the total duration of the queue: " + text);
         }
 
+        /** Seen in production, 2026-12-20: "Value cannot be longer than 1024 characters". */
+        @Test
+        void longTitlesDoNotBreakTheAnswerAndNoTrackIsLost() {
+            playing("p".repeat(1_500), 1000);
+            AudioTrack[] tracks = new AudioTrack[10];
+            for (int i = 0; i < tracks.length; i++) {
+                // The address is as long as the title here, so half of them are too long to be linked.
+                tracks[i] = track("t" + i + "-" + "x".repeat(i % 2 == 0 ? 110 : 900), 1000);
+            }
+            queued(tracks);
+
+            new QueueCommand(plugin).execute(ctx, 1);
+
+            String text = embedText();
+            for (int i = 0; i < tracks.length; i++) {
+                assertTrue(text.contains("t" + i + "-x"), "track " + i + " is missing: " + text);
+            }
+        }
+
         @Test
         void refusesWhenNothingIsPlayingAndTheQueueIsEmpty() {
             new QueueCommand(plugin).execute(ctx, 1);
@@ -119,6 +138,15 @@ class QueueCommandsTest extends MusicCommandTestBase {
             String text = embedText();
             assertTrue(text.contains("music.nowplaying.live"), text);
             assertFalse(text.contains("music.nowplaying.progress"), text);
+        }
+
+        @Test
+        void aLongTitleIsCut() {
+            playing("p".repeat(1_500), 1000);
+
+            assertDoesNotThrow(() -> new NowPlayingCommand(plugin).execute(ctx));
+
+            assertTrue(embedText().contains("ppp..."));
         }
 
         @Test
