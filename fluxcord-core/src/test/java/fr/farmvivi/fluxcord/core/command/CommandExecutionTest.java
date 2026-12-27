@@ -145,6 +145,64 @@ class CommandExecutionTest {
         verify(permissions, never()).hasPermission(eq("CONSOLE"), any(), anyString());
     }
 
+    /** Seen in production, 2026-12-20: people were refused and neither the log nor the metrics said so. */
+    @Test
+    void aRefusalSaysWhichPermissionIsMissingAndIsLoggedAndCounted() {
+        List<String> counted = new ArrayList<>();
+        CommandExecutor executor = new CommandExecutor(events, lang, permissions, () -> true);
+        executor.setMetrics(new fr.farmvivi.fluxcord.api.metrics.Metrics() {
+            @Override
+            public fr.farmvivi.fluxcord.api.metrics.MetricCounter counter(String name, String help, String... labels) {
+                return (amount, given) -> counted.add(name + List.of(given));
+            }
+
+            @Override
+            public fr.farmvivi.fluxcord.api.metrics.MetricGauge gauge(String name, String help, String... labels) {
+                return (value, given) -> { };
+            }
+
+            @Override
+            public void gauge(String name, String help,
+                              java.util.function.Consumer<fr.farmvivi.fluxcord.api.metrics.MetricReading> reader,
+                              String... labels) {
+            }
+
+            @Override
+            public fr.farmvivi.fluxcord.api.metrics.MetricHistogram histogram(String name, String help,
+                                                                             double[] buckets, String... labels) {
+                return (value, given) -> { };
+            }
+        });
+        Command command = register("x", b -> b.permission("music.volume"), (c, cmd) -> fail("must not run"));
+        Guild guild = mock(Guild.class);
+        when(guild.getId()).thenReturn("g");
+        when(permissions.hasPermission("u", "g", "music.volume")).thenReturn(false);
+        var log = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(CommandExecutor.class);
+        var lines = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        ch.qos.logback.classic.Level before = log.getLevel();
+        lines.start();
+        log.addAppender(lines);
+        log.setLevel(ch.qos.logback.classic.Level.INFO);
+        CommandResult denied;
+        try {
+            denied = executor.execute(command, userContext(command, "u", guild));
+        } finally {
+            log.detachAppender(lines);
+            log.setLevel(before);
+        }
+
+        assertEquals("music.volume", denied.getMissingPermission());
+        assertEquals("commands.messages.permission_error|music.volume", denied.getErrorMessage());
+        assertEquals(List.of("commands_total[x, g, refused]"), counted);
+        assertEquals(1, lines.list.size());
+        String fields = lines.list.get(0).getKeyValuePairs().toString();
+        for (String expected : List.of("command=\"x\"", "reason=\"permission\"", "permission=\"music.volume\"",
+                "guild=\"g\"", "user=\"u\"")) {
+            assertTrue(fields.contains(expected), fields);
+        }
+        assertEquals(0, executor.getExecutionCount());
+    }
+
     @Test
     void cooldownAppliesAfterASuccessfulRunAndOnlyToUsers() {
         Command command = register("x", b -> b.cooldown(60), (c, cmd) -> CommandResult.success());

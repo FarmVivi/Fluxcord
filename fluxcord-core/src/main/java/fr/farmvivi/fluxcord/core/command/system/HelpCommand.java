@@ -125,12 +125,12 @@ public class HelpCommand {
             return CommandResult.error("Command not found");
         }
 
-        EmbedBuilder embed = new EmbedBuilder()
+        Pages embed = new Pages(context, new EmbedBuilder()
                 .setTitle(languageManager.getString(context.getLocale(), "commands.help.title", targetCommand.getName()))
-                .setDescription(targetCommand.getDescription());
+                .setDescription(targetCommand.getDescription()));
 
         if (!targetCommand.getDetails().isBlank()) {
-            embed.addField(languageManager.getString(context.getLocale(), "commands.help.details"),
+            embed.add(languageManager.getString(context.getLocale(), "commands.help.details"),
                     targetCommand.getDetails(), false);
         }
 
@@ -168,19 +168,19 @@ public class HelpCommand {
         }
 
         usage.append("`");
-        embed.addField(languageManager.getString(context.getLocale(), "commands.help.usage"), usage.toString(), false);
+        embed.add(languageManager.getString(context.getLocale(), "commands.help.usage"), usage.toString(), false);
 
         // Add category
-        embed.addField(languageManager.getString(context.getLocale(), "commands.help.category"), targetCommand.getCategory(), true);
+        embed.add(languageManager.getString(context.getLocale(), "commands.help.category"), targetCommand.getCategory(), true);
 
         // Add aliases if any
         if (!targetCommand.getAliases().isEmpty()) {
-            embed.addField(languageManager.getString(context.getLocale(), "commands.help.aliases"), String.join(", ", targetCommand.getAliases()), true);
+            embed.add(languageManager.getString(context.getLocale(), "commands.help.aliases"), String.join(", ", targetCommand.getAliases()), true);
         }
 
         // Add permissions if any
         if (targetCommand.getPermission() != null) {
-            embed.addField(languageManager.getString(context.getLocale(), "commands.help.permission"), targetCommand.getPermission(), true);
+            embed.add(languageManager.getString(context.getLocale(), "commands.help.permission"), targetCommand.getPermission(), true);
         }
 
         // Add options if any
@@ -193,7 +193,7 @@ public class HelpCommand {
                 }
                 optionsStr.append(": ").append(option.getDescription()).append("\n");
             }
-            embed.addField(languageManager.getString(context.getLocale(), "commands.help.options"), optionsStr.toString(), false);
+            embed.add(languageManager.getString(context.getLocale(), "commands.help.options"), optionsStr.toString(), false);
         }
 
         // Add subcommands if any
@@ -203,10 +203,10 @@ public class HelpCommand {
                 subcommandsStr.append("**").append(subcommand.getName()).append("**")
                         .append(": ").append(subcommand.getDescription()).append("\n");
             }
-            embed.addField(languageManager.getString(context.getLocale(), "commands.help.subcommands"), subcommandsStr.toString(), false);
+            embed.add(languageManager.getString(context.getLocale(), "commands.help.subcommands"), subcommandsStr.toString(), false);
         }
 
-        context.replyEmbed(embed);
+        embed.send();
         return CommandResult.success();
     }
 
@@ -226,15 +226,15 @@ public class HelpCommand {
             return CommandResult.error("Category not found");
         }
 
-        EmbedBuilder embed = new EmbedBuilder()
+        Pages embed = new Pages(context, new EmbedBuilder()
                 .setTitle(languageManager.getString(context.getLocale(), "commands.help.category_title", category))
-                .setDescription(languageManager.getString(context.getLocale(), "commands.help.category_description"));
+                .setDescription(languageManager.getString(context.getLocale(), "commands.help.category_description")));
 
         commands.stream()
                 .sorted(Comparator.comparing(Command::getName))
-                .forEach(cmd -> embed.addField(cmd.getName(), cmd.getDescription(), false));
+                .forEach(cmd -> embed.add(cmd.getName(), cmd.getDescription(), false));
 
-        context.replyEmbed(embed);
+        embed.send();
         return CommandResult.success();
     }
 
@@ -263,9 +263,9 @@ public class HelpCommand {
 
         String description = languageManager.getString(context.getLocale(), "commands.help.general_description", helpPrefix);
 
-        EmbedBuilder embed = new EmbedBuilder()
+        Pages embed = new Pages(context, new EmbedBuilder()
                 .setTitle(languageManager.getString(context.getLocale(), "commands.help.general_title"))
-                .setDescription(description);
+                .setDescription(description));
 
         // Group commands by category
         Map<String, List<Command>> commandsByCategory = commandService.getRegistry().getCommands().stream()
@@ -284,26 +284,62 @@ public class HelpCommand {
                 value.append("`").append(cmd.getName()).append("` - ").append(cmd.getDescription()).append("\n");
             }
 
-            embed.addField(category, value.toString(), false);
+            embed.add(category, value.toString(), false);
+        }
 
-            // Check if we need to split the embed due to Discord's limits
-            if (embed.getFields().size() >= MessageEmbed.MAX_FIELD_AMOUNT ||
-                    embed.length() >= MessageEmbed.EMBED_MAX_LENGTH_BOT - 100) {
+        embed.send();
 
-                // Send the current embed
-                context.replyEmbed(embed);
+        return CommandResult.success();
+    }
 
-                // Create a new embed for the next categories
-                embed = new EmbedBuilder()
-                        .setTitle(languageManager.getString(context.getLocale(), "commands.help.continued"));
+    /**
+     * An answer that goes on in another embed when Discord's limits are reached. How much there is to show
+     * depends on the plugins, and one character too many made the whole answer fail.
+     */
+    private final class Pages {
+        private final CommandContext context;
+        private EmbedBuilder embed;
+
+        private Pages(CommandContext context, EmbedBuilder first) {
+            this.context = context;
+            this.embed = first;
+        }
+
+        private void add(String name, String value, boolean inline) {
+            String title = name;
+            for (String piece : pieces(value)) {
+                if (embed.getFields().size() >= MessageEmbed.MAX_FIELD_AMOUNT
+                        || embed.length() + title.length() + piece.length() > MessageEmbed.EMBED_MAX_LENGTH_BOT) {
+                    context.replyEmbed(embed);
+                    embed = new EmbedBuilder()
+                            .setTitle(languageManager.getString(context.getLocale(), "commands.help.continued"));
+                }
+                embed.addField(title, piece, inline);
+                title = EmbedBuilder.ZERO_WIDTH_SPACE;
             }
         }
 
-        // Send the final embed
-        if (!embed.getFields().isEmpty()) {
+        private void send() {
             context.replyEmbed(embed);
         }
 
-        return CommandResult.success();
+        /** Cuts a text into field values, between two lines or two words whenever there are some. */
+        private static List<String> pieces(String value) {
+            List<String> pieces = new ArrayList<>();
+            String rest = value;
+            while (rest.length() > MessageEmbed.VALUE_MAX_LENGTH) {
+                int cut = rest.lastIndexOf('\n', MessageEmbed.VALUE_MAX_LENGTH - 1);
+                if (cut <= 0) {
+                    cut = rest.lastIndexOf(' ', MessageEmbed.VALUE_MAX_LENGTH - 1);
+                }
+                if (cut <= 0) {
+                    cut = MessageEmbed.VALUE_MAX_LENGTH;
+                }
+                pieces.add(rest.substring(0, cut));
+                rest = rest.substring(cut).stripLeading();
+            }
+            pieces.add(rest);
+            return pieces;
+        }
     }
 }

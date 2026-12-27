@@ -59,6 +59,11 @@ Prefix: default from `commands.default-prefix`; per-guild override stored via `D
 Verify what you used against the code, fix or delete wrong lines, add dated **Learnings**, prune resolved **Known issues**. Keep < 300 lines.
 
 ## Learnings
+- 2026-12-27: a refusal goes through `CommandExecutor.refuse`: `INFO` line `Command refused` (command, reason, permission,
+  ids) and `commands_total{outcome="refused"}`; the execution counters and events still ignore it. A missing permission is
+  `CommandResult.missingPermission(node, message)`, so a caller can explain it in its own words.
+- 2026-12-27: `HelpCommand.Pages` cuts long values and goes on in another embed. `EmbedBuilder.addField` throws above 1,024
+  characters, `build()` above 6,000 or 25 fields: any embed made of text from plugins or users has to be bounded.
 - 2026-12-20: `CommandBuilder.details(String)` / `Command.getDetails()` explain how a command works beyond Discord's
   100 characters (shown by `/help`, read by the voice agent). `CommandService.describeState(plugin, guild -> line)` /
   `getStates(guild)` let a plugin say in one line what its commands act on right now; it is dropped once the plugin

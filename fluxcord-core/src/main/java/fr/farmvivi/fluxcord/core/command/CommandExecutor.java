@@ -16,7 +16,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Optional;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -28,8 +27,8 @@ import java.util.function.BooleanSupplier;
  * metrics and the {@link CommandExecutedEvent}. Console invocations ({@code context.getUser() == null}) are
  * trusted: they skip the guild, permission and cooldown checks.
  * <p>
- * Refusals return an error {@link CommandResult} whose message is already localised; they are not counted as
- * executions.
+ * Refusals return an error {@link CommandResult} whose message is already localised. They are logged and counted
+ * with the outcome {@code refused}, but are not executions: neither the counters below nor the events see them.
  */
 public class CommandExecutor {
     private static final Logger logger = LoggerFactory.getLogger(CommandExecutor.class);
@@ -58,13 +57,11 @@ public class CommandExecutor {
     }
 
     public CommandResult execute(Command command, CommandContext context) {
-        Locale locale = context.getLocale();
-
         if (!serviceEnabled.getAsBoolean()) {
-            return refuse(locale, "commands.messages.system_disabled");
+            return refuse(command, context, "system_disabled", null, "commands.messages.system_disabled");
         }
         if (!command.isEnabled()) {
-            return refuse(locale, "commands.messages.disabled");
+            return refuse(command, context, "command_disabled", null, "commands.messages.disabled");
         }
 
         boolean console = context.getUser() == null;
@@ -72,25 +69,26 @@ public class CommandExecutor {
 
         if (!console) {
             if (isGuildOnly(command) && !context.isFromGuild()) {
-                return refuse(locale, "commands.messages.guild_only");
+                return refuse(command, context, "guild_only", null, "commands.messages.guild_only");
             }
             String permission = effectivePermission(command);
             if (permission != null) {
                 String guildId = context.getGuild().map(Guild::getId).orElse(null);
                 if (!hasPermission(userId, guildId, permission)) {
-                    return refuse(locale, "commands.messages.permission_error",
-                            "You don't have permission to use this command");
+                    return refuse(command, context, "permission", permission,
+                            "commands.messages.permission_error", permission);
                 }
             }
             if (isOnCooldown(userId, command.getFullName())) {
-                return refuse(locale, "commands.messages.cooldown", getRemainingCooldown(userId, command.getFullName()));
+                return refuse(command, context, "cooldown", null, "commands.messages.cooldown",
+                        getRemainingCooldown(userId, command.getFullName()));
             }
         }
 
         CommandExecuteEvent executeEvent = new CommandExecuteEvent(command, context);
         eventManager.fireEvent(executeEvent);
         if (executeEvent.isCancelled()) {
-            return refuse(locale, "commands.messages.execution_cancelled");
+            return refuse(command, context, "cancelled", null, "commands.messages.execution_cancelled");
         }
 
         // Set before the executor runs, and that timing is the whole reason this lives here: a command that
@@ -109,7 +107,7 @@ public class CommandExecutor {
             }
         } catch (Exception e) {
             logger.error("Error executing command {}: {}", command.getName(), e.getMessage(), e);
-            result = CommandResult.error(languageManager.getString(locale, "commands.messages.execution_error", e.getMessage()));
+            result = CommandResult.error(languageManager.getString(context.getLocale(), "commands.messages.execution_error", e.getMessage()));
         }
         long elapsedNs = System.nanoTime() - start;
 
@@ -118,8 +116,7 @@ public class CommandExecutor {
         (result.isSuccess() ? successes : failures).incrementAndGet();
 
         String outcome = result.isSuccess() ? "success" : "error";
-        Optional<Guild> guild = context.getGuild();
-        executed.increment(command.getFullName(), guild == null ? "" : guild.map(Guild::getId).orElse(""), outcome);
+        executed.increment(command.getFullName(), guildId(context), outcome);
         durations.observe(elapsedNs / 1e9, command.getFullName());
 
         eventManager.fireEvent(new CommandExecutedEvent(command, context, result, elapsedNs / 1_000_000));
@@ -128,7 +125,7 @@ public class CommandExecutor {
 
     /** Counts the commands from now on. */
     void setMetrics(Metrics metrics) {
-        executed = metrics.counter("commands_total", "Commands executed, by server (empty outside of one) and outcome",
+        executed = metrics.counter("commands_total", "Commands asked for, by server (empty outside of one) and outcome (success, error, refused)",
                 "command", "guild", "outcome");
         durations = metrics.histogram("command_duration_seconds", "How long commands take to run", null, "command");
     }
@@ -162,8 +159,34 @@ public class CommandExecutor {
         }
     }
 
-    private CommandResult refuse(Locale locale, String key, Object... args) {
-        return CommandResult.error(languageManager.getString(locale, key, args));
+    /**
+     * Refuses a command, leaving a trace: a refusal used to be visible only to whoever got it, so "the bot does
+     * nothing" could not be told from "this person may not".
+     *
+     * @param reason     a short code for the log
+     * @param permission the permission that is missing, or null when that is not the reason
+     */
+    private CommandResult refuse(Command command, CommandContext context, String reason, String permission,
+                                 String key, Object... args) {
+        String guild = guildId(context);
+        String user = context.getUser() == null ? CONSOLE_USER : context.getUser().getId();
+        logger.atInfo()
+                .addKeyValue("event", "command_refused")
+                .addKeyValue("command", command.getFullName())
+                .addKeyValue("reason", reason)
+                .addKeyValue("permission", permission == null ? "" : permission)
+                .addKeyValue("guild", guild)
+                .addKeyValue("user", user)
+                .log("Command refused");
+        executed.increment(command.getFullName(), guild, "refused");
+        String message = languageManager.getString(context.getLocale(), key, args);
+        return permission == null ? CommandResult.error(message) : CommandResult.missingPermission(permission, message);
+    }
+
+    /** @return the server's id, or an empty string outside of one */
+    private static String guildId(CommandContext context) {
+        Optional<Guild> guild = context.getGuild();
+        return guild == null ? "" : guild.map(Guild::getId).orElse("");
     }
 
     // ---- cooldowns -------------------------------------------------------------------------------------------

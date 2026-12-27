@@ -8,10 +8,16 @@ public class CommandResult {
 
     private final boolean success;
     private final String errorMessage;
+    private final String missingPermission;
 
     private CommandResult(boolean success, String errorMessage) {
+        this(success, errorMessage, null);
+    }
+
+    private CommandResult(boolean success, String errorMessage, String missingPermission) {
         this.success = success;
         this.errorMessage = errorMessage;
+        this.missingPermission = missingPermission;
     }
 
     /**
@@ -41,6 +47,27 @@ public class CommandResult {
      */
     public static CommandResult error(String errorMessage) {
         return new CommandResult(false, errorMessage);
+    }
+
+    /**
+     * Creates the result of a command that did not run because the person who asked lacks a permission.
+     *
+     * @param permission   the permission they would need
+     * @param errorMessage what to tell them
+     * @return a failed result
+     */
+    public static CommandResult missingPermission(String permission, String errorMessage) {
+        return new CommandResult(false, errorMessage, permission);
+    }
+
+    /**
+     * Gets the permission the person who asked would need, for a caller that has to explain the refusal in its
+     * own words.
+     *
+     * @return the permission, or null when the command was not refused for that reason
+     */
+    public String getMissingPermission() {
+        return missingPermission;
     }
 
     /**

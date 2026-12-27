@@ -46,7 +46,7 @@ Everything starts with `fluxcord_`, then the plugin: `fluxcord_music_...`, `flux
 | `fluxcord_discord_connected`, `fluxcord_discord_gateway_ping_seconds` | |
 | `fluxcord_guild_info`, `fluxcord_voice_channel_info` | the names behind the ids |
 | `fluxcord_guild_members`, `fluxcord_voice_connected` | guild |
-| `fluxcord_commands_total` | command, guild, outcome |
+| `fluxcord_commands_total` | command, guild, outcome (`success`, `error`, `refused`) |
 | `fluxcord_command_duration_seconds` | command |
 | `fluxcord_music_tracks_started_total`, `fluxcord_music_tracks_failed_total` | guild, source |
 | `fluxcord_music_playing`, `fluxcord_music_queue_size` | guild |

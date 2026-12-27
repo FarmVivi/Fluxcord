@@ -180,4 +180,20 @@ class HelpCommandTest {
         assertTrue(out.contains("=== Available Commands (Continued) ==="), "a second embed follows the first: " + out);
         assertTrue(out.contains("`cmd29`"), "every command is listed somewhere");
     }
+
+    @Test
+    void helpLongerThanDiscordAllowsIsCutIntoSeveralFieldsAndEmbeds() {
+        String details = "How it works. ".repeat(150).strip();
+        IntStream.range(0, 60).forEach(i -> register("tool" + i, "Does something useful, number " + i + " "
+                + "x".repeat(70), "Tools", b -> b.details(details)));
+
+        String command = run("help tool1");
+        assertTrue(command.contains("How it works. How it works."), command);
+        String general = run("help");
+        String category = run("help Tools");
+        for (int i = 0; i < 60; i++) {
+            assertTrue(general.contains("`tool" + i + "`"), "general help lost tool" + i);
+            assertTrue(category.contains("number " + i + " "), "category help lost tool" + i);
+        }
+    }
 }

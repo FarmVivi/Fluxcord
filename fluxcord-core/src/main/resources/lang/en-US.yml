@@ -8,7 +8,7 @@ commands:
     cooldown: "This command is on cooldown. Please wait {0} second(s) before using it again."
     disabled: "This command is disabled"
     guild_only: "This command can only be used in a server"
-    permission_error: "Permission error: {0}"
+    permission_error: "You need the permission \"{0}\" for this command. An administrator of the bot can give it to you with /perm."
     system_disabled: "Command system is disabled"
     execution_cancelled: "Command execution was cancelled"
     execution_error: "An error occurred while executing the command: {0}"

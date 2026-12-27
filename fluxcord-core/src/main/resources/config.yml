@@ -63,6 +63,9 @@ data:
       # Whether the pool hands out connections in auto-commit mode. The storage writes one row at a
       # time, so leaving this on is right unless a DBA asks otherwise.
       auto_commit: true
+      # How long to keep trying, in seconds, when the database cannot be reached at startup and "fallback" is off.
+      # The bot stops after that. A wrong password or database name stops it at once. 0 tries only once.
+      startup_wait_seconds: 120
 
   # Binary storage settings for large files
   binary:

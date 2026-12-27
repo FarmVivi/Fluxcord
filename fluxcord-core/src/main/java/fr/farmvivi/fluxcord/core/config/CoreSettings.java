@@ -105,7 +105,9 @@ public record CoreSettings(
      * NPE. The defaults are applied when the configuration is read instead.
      */
     public record Database(String url, String username, String password, String tablePrefix,
-                           int maxPoolSize, boolean autoCommit) {
+                           int maxPoolSize, boolean autoCommit, int startupWaitSeconds) {
+        /** How long to wait for the database at boot when {@code data.storage.db.startup_wait_seconds} is absent. */
+        public static final int DEFAULT_STARTUP_WAIT_SECONDS = 120;
         /** What HikariCP is given when {@code data.storage.db.max_pool_size} is absent. */
         public static final int DEFAULT_MAX_POOL_SIZE = 10;
         /** What HikariCP is given when {@code data.storage.db.auto_commit} is absent. */
@@ -116,6 +118,7 @@ public record CoreSettings(
             if (maxPoolSize <= 0) {
                 maxPoolSize = DEFAULT_MAX_POOL_SIZE;
             }
+            startupWaitSeconds = Math.max(0, startupWaitSeconds);
         }
 
         /** @throws ConfigurationException when the URL is missing or not a JDBC URL */
@@ -193,7 +196,8 @@ public record CoreSettings(
                 config.getString("data.storage.db.password", null),
                 config.getString("data.storage.db.table_prefix", ""),
                 config.getInt("data.storage.db.max_pool_size", Database.DEFAULT_MAX_POOL_SIZE),
-                config.getBoolean("data.storage.db.auto_commit", Database.DEFAULT_AUTO_COMMIT));
+                config.getBoolean("data.storage.db.auto_commit", Database.DEFAULT_AUTO_COMMIT),
+                config.getInt("data.storage.db.startup_wait_seconds", Database.DEFAULT_STARTUP_WAIT_SECONDS));
         if (dataBackend == DataBackend.DB) {
             database.validate();
         }

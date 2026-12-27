@@ -36,7 +36,7 @@ class StorageFactoriesTest {
 
     private CoreSettings.DataStorage dataSettings(CoreSettings.DataBackend type, boolean fallback, String url) {
         return new CoreSettings.DataStorage(type, fallback, dir.resolve("data").toFile(), 0,
-                url == null ? null : new CoreSettings.Database(url, "sa", "", "t_", 2, true));
+                url == null ? null : new CoreSettings.Database(url, "sa", "", "t_", 2, true, 0));
     }
 
     private CoreSettings.BinaryStorage binarySettings(CoreSettings.BinaryBackend type, boolean fallback, String endpoint) {
@@ -72,6 +72,56 @@ class StorageFactoriesTest {
         data.getGlobalStorage().set("k", "v");
         assertTrue(data.saveAll());
         assertTrue(Files.exists(dir.resolve("data").resolve("storage").resolve("global").resolve("data.json")), "file fallback");
+    }
+
+    private static RuntimeException failure(String sqlState) {
+        return new RuntimeException("schema", new java.sql.SQLException("no", sqlState));
+    }
+
+    @Test
+    void aDatabaseThatIsLateIsWaitedForLongerEachTime() {
+        java.util.List<Long> pauses = new java.util.ArrayList<>();
+        java.util.concurrent.atomic.AtomicInteger attempts = new java.util.concurrent.atomic.AtomicInteger();
+
+        String opened = StorageFactory.connect(() -> {
+            if (attempts.incrementAndGet() < 7) {
+                throw failure(attempts.get() == 6 ? "57P03" : "08001");
+            }
+            return "open";
+        }, 120_000, pauses::add);
+
+        assertEquals("open", opened);
+        assertEquals(java.util.List.of(1_000L, 2_000L, 4_000L, 8_000L, 15_000L, 15_000L), pauses);
+    }
+
+    @Test
+    void aDatabaseThatNeverComesIsGivenUpOnAfterTheConfiguredTime() {
+        java.util.List<Long> pauses = new java.util.ArrayList<>();
+        RuntimeException refused = failure("08001");
+
+        assertSame(refused, assertThrows(RuntimeException.class,
+                () -> StorageFactory.connect(() -> { throw refused; }, 5_000, pauses::add)));
+        assertEquals(java.util.List.of(1_000L, 2_000L, 2_000L), pauses);
+    }
+
+    @Test
+    void waitingIsNotTriedForAProblemItCannotSolve() {
+        for (RuntimeException error : java.util.List.of(failure("28P01"), new IllegalArgumentException("prefix"))) {
+            assertSame(error, assertThrows(RuntimeException.class, () -> StorageFactory.connect(
+                    () -> { throw error; }, 120_000, pause -> fail("must not wait"))));
+        }
+    }
+
+    @Test
+    void aRealRefusedConnectionIsOneWorthWaitingFor() {
+        java.util.List<Long> pauses = new java.util.ArrayList<>();
+        CoreSettings.Database unreachable =
+                new CoreSettings.Database("jdbc:postgresql://127.0.0.1:1/nope", "sa", "", "", 2, true, 0);
+
+        assertThrows(RuntimeException.class, () -> StorageFactory.connect(
+                () -> new fr.farmvivi.fluxcord.core.storage.db.DatabaseDataStorage(unreachable, events),
+                1_000, pauses::add));
+        assertEquals(java.util.List.of(1_000L), pauses);
     }
 
     @Test

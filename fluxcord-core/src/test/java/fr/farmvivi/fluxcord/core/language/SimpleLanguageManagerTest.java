@@ -136,7 +136,8 @@ class SimpleLanguageManagerTest {
     void argumentsUseMessageFormat() {
         assertEquals("This command is on cooldown. Please wait 3 second(s) before using it again.",
                 manager.getString("commands.messages.cooldown", 3));
-        assertEquals("Erreur de permission : music.play",
+        assertEquals("Il vous manque la permission « music.play » pour cette commande."
+                        + " Un administrateur du bot peut vous la donner avec /perm.",
                 manager.getString(FR, "commands.messages.permission_error", "music.play"),
                 "arguments go through the cascade too");
     }
