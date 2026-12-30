@@ -1626,3 +1626,18 @@ Five alerts, all on libraries that only come in through lavaplayer. Patched vers
   release. JUnit 6.2.0-M1 and slf4j 2.1.0-alpha1 are pre-releases.
 - **Verified:** all modules build and their tests pass; the new jar starts in the new image with music-plugin, up to the
   Discord login (fake token), then stops cleanly. Not tested: a real Discord connection, a real S3 server.
+
+## 2026-12-30 — dependency round: AWS SDK, maven-source-plugin, action-gh-release
+
+| Dependency | From | To | Impact |
+| --- | --- | --- | --- |
+| AWS SDK | 2.61.5 | 2.61.9 | Request signing was changed for speed; the other fixes touch the async and CRT clients and metrics, which we do not use |
+| maven-source-plugin (`release` profile) | 3.4.0 | 3.5.0 | Needs Maven 3.9 (we build with 3.10.3); empty directories are left out of the sources jar |
+| softprops/action-gh-release | 3.1.0 | 3.1.1 | Fixes for renamed files and lost responses; we only pass `files` with one jar |
+
+- **Not taken:** JDAVE 0.1.9 (MinnDevelopment/jdave#39 still open); youtube-source 2.0.0-rc.1, a pre-release with breaking
+  API changes; JUnit 6.2.0-M1 and slf4j 2.1.0-alpha1, pre-releases.
+- **Verified:** full build with the `release` profile (1580 tests, sources jars produced); `S3BinaryStorage` against a local
+  server that recomputes each signature: 27 of 27 requests valid with the old and the new SDK; the new jar starts on Java 25
+  with music-plugin, up to the Discord login (fake token). Not tested: a real S3 server, a real Discord connection, and
+  the release workflow, which only runs on a release.
