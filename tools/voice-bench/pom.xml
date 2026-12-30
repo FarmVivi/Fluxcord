@@ -13,7 +13,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Versions under test: override with -Djda.version=... -Djdave.version=... -->
         <jda.version>6.8.0</jda.version>
-        <jdave.version>0.1.8</jdave.version>
+        <jdave.version>0.1.9</jdave.version>
     </properties>
 
     <dependencies>
